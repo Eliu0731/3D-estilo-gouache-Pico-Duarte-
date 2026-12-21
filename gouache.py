@@ -301,7 +301,7 @@ def dibujar_capas(img, capas, info, tam=None):
     def rotulo(p3, txt, t, negrita, alto_linea):
         (p,), (pr,) = proyectar(p3[None], M, info["focal"], A, B, info["shift"])
         if pr <= 0 or not en_cuadro(p) or not _visible(p3, C, zkm, x0k, y1k, csk): return
-        if p[0] < 0.5 * A and p[1] - alto_linea * s - 3 * t * s < 0.24 * B: return            # no tapar el título (arriba a la izquierda)
+        if p[0] < 0.36 * A and p[1] - alto_linea * s - 2.4 * t * s < 0.2 * B: return            # no tapar el título (arriba a la izquierda)
         r = 4 * s; top = p[1] - alto_linea * s
         d.line([(p[0], p[1]), (p[0], top)], fill=(255, 255, 255, 220), width=max(1, int(1.6 * s)))
         d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=(255, 255, 255, 255), outline=(30, 35, 50, 255))
@@ -344,21 +344,22 @@ def reunir_capas(x0, y0, x1, y1, datos, pueblos=0, picos=0, montanas=0, rios=Fal
 
 
 # ------------------------------------------------------------------ composición
-def gradacion(img, sombra_azul=0.6, calidez=0.75, saturacion=1.04, contraste=1.08):
+def gradacion(img, sombra_azul=0.6, calidez=0.75, saturacion=1.1, contraste=1.1):
     """Paso «06 Gouache»: sombras hacia azul pizarra, luces hacia ocre cálido, un poco más de saturación y contraste."""
     a = np.asarray(img).astype(np.float32) / 255; rgb = a[..., :3]
     lum = rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     rgb = np.clip((rgb - 0.5) * contraste + 0.5, 0, 1); m = rgb.mean(-1, keepdims=True); rgb = np.clip(m + (rgb - m) * saturacion, 0, 1)
     w_s = np.clip(1 - lum / 0.5, 0, 1)[..., None] ** 1.1; w_l = np.clip((lum - 0.42) / 0.45, 0, 1)[..., None]
-    pizarra = np.array([0.26, 0.34, 0.50], np.float32)
-    rgb = rgb * (1 - 0.7 * sombra_azul * w_s) + pizarra * (0.7 * sombra_azul * w_s) * (0.55 + lum[..., None])
+    pizarra = np.array([0.24, 0.42, 0.56], np.float32)
+    rgb = rgb * (1 - 0.55 * sombra_azul * w_s) + (pizarra * (0.55 + 1.2 * lum[..., None]) + 0.35 * rgb) * (0.55 * sombra_azul * w_s)
     tan = np.array([0.86, 0.74, 0.54], np.float32)                                  # luces hacia ocre/tostado (no lima)
     rgb = rgb * (1 - 0.45 * calidez * w_l) + tan * (0.45 * calidez * w_l) * (0.7 + 0.4 * lum[..., None])
     a[..., :3] = np.clip(rgb, 0, 1); return Image.fromarray((a * 255).astype(np.uint8), "RGBA")
 
 
-def componer(src, salida, titulo, subtitulo, pie, papel=0.35, estilo_titulo="arriba a la izquierda", sombra_azul=None, calidez=0.6):
+def componer(src, salida, titulo, subtitulo, pie, papel=0.35, estilo_titulo="arriba a la izquierda", sombra_azul=None, calidez=0.6, nitidez=0.0):
     img = Image.open(src).convert("RGBA"); A, B = img.size; s = A / 1920
+    if nitidez > 0: img = img.filter(ImageFilter.UnsharpMask(radius=1.6 * A / 1920, percent=int(160 * nitidez), threshold=2))   # bordes de pincelada definidos
     if sombra_azul is not None: img = gradacion(img, sombra_azul, calidez)
     if papel > 0:                                                           # grano de papel/acuarela suave
         rng = np.random.default_rng(7); import cv2
@@ -442,7 +443,7 @@ def _params(info, etapa, salida, ancho, alto, muestras, malla, focal, exageracio
                 x0_km=(info["x0"] - info["origen"][0]) / 1000, y1_km=(info["y1"] - info["origen"][1]) / 1000, malla=malla, malla_npz=os.path.join(info["carpeta"], "malla.npz"),
                 paso=max(1, math.ceil(math.sqrt(info["z"].size / 4.5e6))), etapa=etapa,
                 sol_energia=6.5 if etapa != "arcilla" else 3.5, sol_color=(1.0, 0.93 - 0.12 * calidez, sx), sol_azimut=sol_az, sol_elevacion=sol_el, sol_angulo=1.2,
-                cielo_color=(0.40, 0.52, 0.78), cielo_energia=0.55, exposicion=0.25, bruma=bruma if etapa == "final" else 0.0,
+                cielo_color=(0.38, 0.52, 0.76), cielo_energia=0.62, exposicion=0.25, bruma=bruma if etapa == "final" else 0.0,
                 focal=focal, camara_matriz=info["M"].tolist(), foco_km=info["dist"], fstop=_fstop(info, focal, ancho, alto, desenfoque, exageracion), shift_y=info["encuadre"],
                 ancho=ancho, alto=alto, muestras=muestras, gpu=gpu, kuwahara=kuwahara, sombra_azul=sombra_azul, salida=salida)
 
@@ -456,7 +457,7 @@ def render(par, carpeta, blender, nombre="params.json"):
 
 def generar(zona="Pico Duarte", salida=None, lat=None, lon=None, calidad="borrador (1280×720, 16 muestras)", formato="16:9 (video)", azimut=None, elevacion=None,
             distancia=None, focal=50.0, exageracion=1.5, paleta=PALETAS[0], malla="fija", sol_azimut=None, sol_elevacion=18, calidez=0.75, kuwahara=8,
-            sombra_azul=0.6, desenfoque=0.6, bruma=0.0, papel=0.35, titulo=None, subtitulo=None, estilo_titulo="arriba a la izquierda", creditos=None,
+            sombra_azul=0.6, desenfoque=0.2, bruma=0.0, papel=0.35, nitidez=0.6, titulo=None, subtitulo=None, estilo_titulo="arriba a la izquierda", creditos=None,
             pueblos=0, picos=0, montanas=0, rios=False, tam_rotulos=None, gpu=False, blender=None, trabajo="trabajo_gouache",
             datos="datos_gouache", progreso=None, encuadre=-0.08, cobertura=True):
     """Genera la imagen (JPG) y devuelve su ruta.
@@ -487,7 +488,7 @@ def generar(zona="Pico Duarte", salida=None, lat=None, lon=None, calidad="borrad
     fin = Image.open(hechas["final"]).convert("RGBA")
     if cap: fin = dibujar_capas(fin, cap, dib, tam_rotulos)
     tmp = os.path.join(info["carpeta"], "final_capas.png"); fin.save(tmp)
-    componer(tmp, base, nombre, sub, pie, papel, estilo_titulo, sombra_azul, calidez)
+    componer(tmp, base, nombre, sub, pie, papel, estilo_titulo, sombra_azul, calidez, nitidez)
     print(f"{nombre}: cumbre/objetivo a {info['h0']:,.0f} m (GEM-15); área {(info['x1'] - info['x0']) / 1000:.0f}×{(info['y1'] - info['y0']) / 1000:.0f} km a {info['cs']:.0f} m; exageración ×{exageracion}")
     P(1.0, "Listo"); return base
 

@@ -21,7 +21,7 @@ hecho con el **DTM GEM-15 de Google (15 m)** y **Blender (Cycles)**. Todo corre 
 
 Pestaña **«3D interactivo»** del panel (o `interactivo.generar_html("Pico Duarte", picos=6)`): un **HTML autónomo** con el bloque 3D que se gira con el ratón
 (arrastrar gira, rueda acerca, clic derecho mueve) y abre sin internet. Los efectos gouache se calculan en el navegador en tiempo real (three.js):
-pinceladas (filtro Kuwahara **anisotrópico**: se alargan siguiendo las formas y son más grandes cerca de la cámara), desenfoque tipo maqueta según la profundidad (el foco sigue al centro de la vista), sombras suaves azul pizarra, luces ocre, grano de papel y **cielo con bruma** que aparece al bajar la cámara (las montañas lejanas se aclaran y azulan).
+pinceladas (filtro Kuwahara **anisotrópico**: se alargan siguiendo las formas y son más grandes cerca de la cámara), desenfoque tipo maqueta según la profundidad (el foco sigue al centro de la vista), sombras suaves azul verdosas a medio tono (no negras), luces durazno, **nitidez** ajustable (máscara de enfoque), grano de papel y **cielo con bruma** que aparece al bajar la cámara (las montañas lejanas se aclaran y azulan).
 El cuadro **Ajustes** del visor cambia la exageración, el sol (azimut, altura, calidez), la pincelada, las sombras, el desenfoque y el papel; enciende o apaga
 pueblos, picos, montañas y ríos; gira solo; vuelve a la vista inicial y **guarda un JPG** (2,5× la pantalla, con título, nombres y créditos).
 **Luz horneada** (casilla, activada por defecto): Blender (Cycles) calcula una sola vez la oclusión ambiental del relieve —cuánta luz de cielo llega a cada punto— y se pega a la textura,

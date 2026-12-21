@@ -110,7 +110,7 @@ def mostrar(carpeta="salidas_gouache"):
     sl_sel = sl("Sol: altura °", 18, 5, 60, 1); sl_saz = sl("Sol: azimut °", -1, -1, 359, 5); sl_cal = sl("Calidez de la luz", 0.75, 0.0, 1.0, 0.05, ".2f")
     html_sol = nota("Sol: azimut −1 = automático (luz rasante de lado). Más bajo = sombras más largas.")
     sl_kw = sl("Pincelada (Kuwahara)", 8, 0, 16, 1); sl_az2 = sl("Sombras azul pizarra", 0.6, 0.0, 1.0, 0.05, ".2f")
-    sl_dof = sl("Desenfoque (maqueta)", 0.6, 0.0, 1.0, 0.05, ".2f"); sl_pap = sl("Grano de papel", 0.35, 0.0, 1.0, 0.05, ".2f")
+    sl_dof = sl("Desenfoque (maqueta)", 0.2, 0.0, 1.0, 0.05, ".2f"); sl_nit = sl("Nitidez", 0.6, 0.0, 1.0, 0.05, ".2f"); sl_pap = sl("Grano de papel", 0.35, 0.0, 1.0, 0.05, ".2f")
     sl_bru = sl("Bruma lejana", 0.0, 0.0, 0.05, 0.005, ".3f")
     html_gou = nota("Pincelada 0 = sin efecto gouache. Desenfoque 0 = todo nítido; 1 = efecto maqueta fuerte.")
     # ---- salida
@@ -161,7 +161,7 @@ def mostrar(carpeta="salidas_gouache"):
                                subtitulo=t_sub.value or None, estilo_titulo=dd_tit.value, creditos={k: w.value for k, w in cw.items()},
                                pueblos=n_pu.value if cb_pu.value else 0, picos=n_pi.value if cb_pi.value else 0, montanas=3 if cb_mo.value else 0,
                                rios=cb_ri.value, tam_rotulos=tam, gpu=cb_gpu.value and bool(gpu), blender=estado["blender"],
-                               progreso=prog, encuadre=sl_en.value, cobertura=cb_cob.value)
+                               progreso=prog, encuadre=sl_en.value, cobertura=cb_cob.value, nitidez=sl_nit.value)
                 rutas = r if isinstance(r, list) else [r]
                 barra.bar_style = "success"; prog(1, f"Listo en {time.time() - t0:.0f} s")
                 display(IPImage(filename=rutas[0], width=960))
@@ -178,7 +178,7 @@ def mostrar(carpeta="salidas_gouache"):
     t1 = W.VBox([dd_zona, caja_pers, W.HTML("<b>Cámara</b>"), sl_az, sl_el, sl_di, sl_fo, sl_en, html_cam, W.HTML("<b>Salida</b>"), dd_cal, dd_fmt,
                  W.HBox([cb_gpu, cb_desc]), html_gpu, b, barra, etq, out])
     t2 = W.VBox([W.HTML("<b>Relieve</b>"), sl_ex, dd_pal, cb_cob, nota("Bosque, pinar, pastizales de altura, cultivos y suelo desnudo donde de verdad están; sin la casilla, el color sale solo de la altura y la pendiente."), dd_malla, W.HTML("<b>Sol</b>"), sl_sel, sl_saz, sl_cal, html_sol,
-                 W.HTML("<b>Gouache y cámara</b>"), sl_kw, sl_az2, sl_dof, sl_pap, sl_bru, html_gou])
+                 W.HTML("<b>Gouache y cámara</b>"), sl_kw, sl_az2, sl_nit, sl_dof, sl_pap, sl_bru, html_gou])
     t3 = W.VBox([html_cap, W.HBox([cb_pu, n_pu, t_pu]), W.HBox([cb_pi, n_pi, t_pi]), W.HBox([cb_mo, t_mo]), cb_ri])
     t4 = W.VBox([dd_tit, t_tit, t_sub, *[cw[k] for k, _, _ in CAMPOS], vista])
     # ---- 3D interactivo (HTML que se gira con el ratón, como zona3D): usa la zona, el estilo, las capas y los créditos de las otras pestañas
@@ -205,7 +205,7 @@ def mostrar(carpeta="salidas_gouache"):
                                              papel=sl_pap.value, titulo=t_tit.value or None, subtitulo=t_sub.value or None, creditos={k: w.value for k, w in cw.items()},
                                              pueblos=n_pu.value if cb_pu.value else 0, picos=n_pi.value if cb_pi.value else 0, montanas=3 if cb_mo.value else 0,
                                              rios=cb_ri.value, progreso=prog3, hornear=cb_horno.value, blender=estado["blender"],
-                                             gpu=cb_gpu.value and bool(gpu), cobertura=cb_cob.value, bruma=sl_bru3.value)
+                                             gpu=cb_gpu.value and bool(gpu), cobertura=cb_cob.value, bruma=sl_bru3.value, nitidez=sl_nit.value)
                 barra3.bar_style = "success"; _ver(r, carpeta)
                 b_dl = W.Button(description="Descargar el visor (HTML)", icon="download", layout=W.Layout(width="260px"))
                 def bajar(_):

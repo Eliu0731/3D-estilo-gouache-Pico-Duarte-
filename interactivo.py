@@ -47,7 +47,7 @@ def _con_ao(tex, z, cs, ex, blender, gpu, carpeta, fuerza=0.6):
 
 
 def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=16.0, alto_km=12.0, detalle=1024, exageracion=1.5, paleta=gq.PALETAS[0],
-                 azimut=None, elevacion=None, sol_azimut=None, sol_elevacion=18, calidez=0.75, pincelada=4, sombra_azul=0.6, desenfoque=0.6, papel=0.35,
+                 azimut=None, elevacion=None, sol_azimut=None, sol_elevacion=18, calidez=0.75, pincelada=4, sombra_azul=0.6, desenfoque=0.2, papel=0.35, nitidez=0.6,
                  titulo=None, subtitulo=None, creditos=None, pueblos=0, picos=0, montanas=0, rios=False, datos="datos_gouache", progreso=None,
                  hornear=True, blender=None, gpu=False, trabajo="trabajo_gouache", ao_fuerza=0.7, cobertura=True, bruma=0.5):
     """Escribe el HTML interactivo y devuelve su ruta. ancho_km × alto_km: tamaño del bloque, centrado en la zona. detalle: puntos por lado de la malla.
@@ -96,7 +96,7 @@ def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=1
     esc = dict(ancho=wv, alto=hv, ancho_km=round((x1 - x0) / 1000, 4), alto_km=round((y1 - y0) / 1000, 4), zmin=zmin, zmax=zmax, alturas=_b64(q.tobytes()),
                textura=tex_b64, exageracion=float(exageracion), etiquetas=et, rios=rios_esc, objetivo=list(km(ox, oy)),
                cam_azimut=az, cam_elevacion=zz[4] if elevacion is None else elevacion, sol_azimut=(az + 110) % 360 if sol_azimut is None else sol_azimut,
-               sol_elevacion=sol_elevacion, calidez=calidez, pincelada=pincelada, sombra_azul=sombra_azul, desenfoque=desenfoque, papel=papel, bruma=bruma,
+               sol_elevacion=sol_elevacion, calidez=calidez, pincelada=pincelada, sombra_azul=sombra_azul, desenfoque=desenfoque, papel=papel, bruma=bruma, nitidez=nitidez,
                horneado=bool(hornear), titulo=(titulo or (zona.split(" (")[0] if zona in gq.ZONAS else "Cordillera Central")), subtitulo=subtitulo if subtitulo is not None else zz[6],
                pie=pie, autor=c["elaboracion"].strip())
     P(0.8, "Armando el HTML…")

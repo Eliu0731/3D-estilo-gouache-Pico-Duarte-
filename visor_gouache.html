@@ -13,8 +13,8 @@ html,body{margin:0;height:100%;background:#e9e1d0;overflow:hidden;font-family:'F
 #cab{left:3.4vmin;top:3vmin}
 #tit{font-weight:500;font-size:max(28px,6.4vmin);line-height:1.02;color:#2e2a22;letter-spacing:.01em}
 #sub{font-weight:300;font-size:max(12px,2.1vmin);color:#5d5648;margin-top:.8vmin}
-#pie{left:3.4vmin;bottom:2.4vmin;max-width:66%;font-weight:300;font-size:max(9px,1.25vmin);color:#6d6556;line-height:1.35}
-#autor{right:3.4vmin;bottom:2.4vmin;font-size:max(12px,1.6vmin);color:#5d5648}
+#pie{left:3.4vmin;bottom:2.4vmin;max-width:66%;font-weight:300;font-size:max(9px,1.25vmin);color:#5d5648;line-height:1.35;text-shadow:0 0 4px rgba(240,234,220,.9),0 0 2px rgba(240,234,220,.9)}
+#autor{right:3.4vmin;bottom:2.4vmin;font-size:max(12px,1.6vmin);color:#4d4638;text-shadow:0 0 4px rgba(240,234,220,.9),0 0 2px rgba(240,234,220,.9)}
 #nombres{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .et{position:absolute;white-space:nowrap;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center}
 .et .tx{color:#fffdf6;text-shadow:0 1px 2px rgba(20,24,40,.85),0 0 6px rgba(20,24,40,.6);text-align:center;line-height:1.1}
@@ -71,6 +71,8 @@ html,body{margin:0;height:100%;background:#e9e1d0;overflow:hidden;font-family:'F
     <input id="r_kw" type="range" min="0" max="8" step="1">
     <div class="fila"><span>Sombras azul pizarra</span><span id="v_az" class="val"></span></div>
     <input id="r_az" type="range" min="0" max="1" step="0.05">
+    <div class="fila"><span>Nitidez</span><span id="v_nit" class="val"></span></div>
+    <input id="r_nit" type="range" min="0" max="1" step="0.05">
     <div class="fila"><span>Desenfoque (maqueta)</span><span id="v_dof" class="val"></span></div>
     <input id="r_dof" type="range" min="0" max="1" step="0.05">
     <div class="fila"><span>Grano de papel</span><span id="v_pap" class="val"></span></div>
@@ -123,7 +125,7 @@ const scene = new THREE.Scene(); scene.background = FONDO.clone().convertSRGBToL
 const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 500);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = PI * 0.49;
-const cielo = new THREE.HemisphereLight(0x93abd8, 0x7a6a50, E.horneado ? 1.8 : 1.6); scene.add(cielo);   // relleno azul pizarra desde arriba (con luz horneada, algo más)
+const cielo = new THREE.HemisphereLight(0x6f9fd6, 0x6f7a62, E.horneado ? 2.6 : 2.3); scene.add(cielo);   // relleno azul pizarra desde arriba (con luz horneada, algo más)
 const sol = new THREE.DirectionalLight(0xffffff, 2.6); scene.add(sol); scene.add(sol.target);
 const diag = Math.hypot(WK, HK);
 sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
@@ -187,7 +189,7 @@ function pintarTextura() {
 }
 
 // ======================================================================= pasadas: escena -> Kuwahara -> desenfoque H -> desenfoque V -> color y papel
-const P = {kw: 4, azul: 0.6, dof: 0.6, papel: 0.35, cal: 0.75, saz: 0, sel: 18, bruma: 0.5};
+const P = {kw: 4, azul: 0.6, dof: 0.6, papel: 0.35, cal: 0.75, saz: 0, sel: 18, bruma: 0.5, nit: 0.6};
 let moviendo = false, tFin = 0;
 const tipo = THREE.HalfFloatType;
 const rtEsc = new THREE.WebGLRenderTarget(4, 4, {type: tipo}); rtEsc.depthTexture = new THREE.DepthTexture(4, 4); rtEsc.depthTexture.type = THREE.UnsignedIntType;
@@ -209,7 +211,7 @@ void main(){
 const matGau = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}, uDir: {value: new THREE.Vector2(1, 0)}}, vertexShader: VS, fragmentShader: `
 varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes; uniform vec2 uDir;
 void main(){ vec4 a = vec4(0.0); float w = 0.0;
-  for (int k = -6; k <= 6; k++) { float g = exp(-float(k * k) / 8.0); a += texture2D(tC, vUv + uDir * float(k) / uRes) * g; w += g; }
+  for (int k = -6; k <= 6; k++) { float g = exp(-float(k * k) / 4.5); a += texture2D(tC, vUv + uDir * float(k) / uRes) * g; w += g; }
   gl_FragColor = a / w; }`});
 // 3) Kuwahara anisotrópico (Kyprianidis, pesos polinomiales): pinceladas alargadas a lo largo de las formas, más grandes cerca de la cámara
 const matKw = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, tT: {value: null}, tD: {value: null}, uRes: {value: res}, uR: {value: 4},
@@ -248,7 +250,7 @@ void main(){
       for (int k = 0; k < 8; k++) { float wk = w[k] * gg; m[k] += vec4(col * wk, wk); q[k] += col * col * wk; } } }
   vec4 o = vec4(0.0);
   for (int k = 0; k < 8; k++) { if (m[k].w <= 0.0) continue; vec3 mu = m[k].rgb / m[k].w; vec3 sg = abs(q[k] / m[k].w - mu * mu);
-    float s2 = sg.r + sg.g + sg.b; float w = 1.0 / (1.0 + pow(255.0 * s2, 4.0)); o += vec4(mu * w, w); }
+    float s2 = sg.r + sg.g + sg.b; float w = 1.0 / (1.0 + pow(255.0 * s2, 6.0)); o += vec4(mu * w, w); }
   gl_FragColor = vec4(o.w > 0.0 ? o.rgb / o.w : texture2D(tC, vUv).rgb, 1.0);
 }`});
 const matDof = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, tD: {value: null}, uRes: {value: res}, uDir: {value: new THREE.Vector2(1, 0)},
@@ -264,21 +266,26 @@ void main(){
     float g = exp(-2.5 * t * t); acc += texture2D(tC, u).rgb * g; w += g; }
   gl_FragColor = vec4(acc / w, 1.0);
 }`});
-const matFin = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}, uAzul: {value: 0.6}, uCal: {value: 0.75}, uPapel: {value: 0.35}}, vertexShader: VS, fragmentShader: `
-varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes; uniform float uAzul; uniform float uCal; uniform float uPapel;
+const matFin = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}, uAzul: {value: 0.6}, uCal: {value: 0.75}, uPapel: {value: 0.35}, uNit: {value: 0.6}},
+  vertexShader: VS, fragmentShader: `
+varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes; uniform float uAzul; uniform float uCal; uniform float uPapel; uniform float uNit;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float r2(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), u.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), u.x), u.y); }
 vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+vec3 leer(vec2 o){ return srgb(clamp(texture2D(tC, vUv + o / uRes).rgb * 1.12, 0.0, 1.0)); }
 void main(){
-  vec3 c = srgb(clamp(texture2D(tC, vUv).rgb * 1.18, 0.0, 1.0));
+  vec3 c = leer(vec2(0.0));
+  vec3 bl = (leer(vec2(1.5, 0.0)) + leer(vec2(-1.5, 0.0)) + leer(vec2(0.0, 1.5)) + leer(vec2(0.0, -1.5))) * 0.25;
+  c = clamp(c + (c - bl) * 1.6 * uNit, 0.0, 1.0);                                                     // nitidez (máscara de enfoque)
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = clamp((c - 0.5) * 1.08 + 0.5, 0.0, 1.0);
-  float ws = pow(clamp(1.0 - l / 0.5, 0.0, 1.0), 1.1), wl = clamp((l - 0.42) / 0.45, 0.0, 1.0);
-  c = c * (1.0 - 0.7 * uAzul * ws) + vec3(0.26, 0.34, 0.50) * (0.7 * uAzul * ws) * (0.55 + l);         // sombras azul pizarra
-  c = c * (1.0 - 0.45 * uCal * wl) + vec3(0.86, 0.74, 0.54) * (0.45 * uCal * wl) * (0.7 + 0.4 * l);    // luces ocre
+  c = clamp((c - 0.5) * 1.1 + 0.5, 0.0, 1.0); float m = (c.r + c.g + c.b) / 3.0; c = clamp(m + (c - m) * 1.18, 0.0, 1.0);
+  float ws = pow(clamp(1.0 - l / 0.55, 0.0, 1.0), 1.0), wl = clamp((l - 0.42) / 0.45, 0.0, 1.0);
+  vec3 pizarra = vec3(0.24, 0.42, 0.56);                                                                // sombra azul verdosa: se tiñe, no se apaga
+  c = mix(c, pizarra * (0.55 + 1.2 * l) + c * 0.35, 0.55 * uAzul * ws);
+  c = c * (1.0 - 0.45 * uCal * wl) + vec3(0.93, 0.76, 0.58) * (0.45 * uCal * wl) * (0.72 + 0.4 * l);   // luces durazno/ocre
   vec2 p = vUv * uRes; float g = (h(p) - 0.5) * 0.6 + (r2(p / 9.0) - 0.5) * 0.8;
-  c *= 1.0 + 0.09 * uPapel * g;                                                                        // grano de papel
-  vec2 q = vUv - 0.5; c *= 1.0 - 0.18 * dot(q, q);                                                     // viñeta suave
+  c *= 1.0 + 0.09 * uPapel * g;
+  vec2 q = vUv - 0.5; c *= 1.0 - 0.14 * dot(q, q);
   gl_FragColor = vec4(c, 1.0);
 }`});
 function pasada(mat, destino) { quad.material = mat; renderer.setRenderTarget(destino); renderer.render(escQ, cOrto); }
@@ -299,7 +306,7 @@ function dibujar() {
     U.tC.value = fuente; U.uDir.value.set(1, 0); const d1 = fuente === rtA.texture ? rtB : rtA; pasada(matDof, d1);
     U.tC.value = d1.texture; U.uDir.value.set(0, 1); const d2 = d1 === rtA ? rtB : rtA; pasada(matDof, d2); fuente = d2.texture;
   }
-  Object.assign(matFin.uniforms, {}); matFin.uniforms.tC.value = fuente; matFin.uniforms.uAzul.value = P.azul; matFin.uniforms.uCal.value = P.cal; matFin.uniforms.uPapel.value = P.papel;
+  Object.assign(matFin.uniforms, {}); matFin.uniforms.tC.value = fuente; matFin.uniforms.uAzul.value = P.azul; matFin.uniforms.uCal.value = P.cal; matFin.uniforms.uPapel.value = P.papel; matFin.uniforms.uNit.value = P.nit;
   pasada(matFin, null);
 }
 
@@ -319,7 +326,7 @@ function aplicarRelieve() {
 function ponerSol() {
   const az = P.saz * RAD, el = Math.max(2, P.sel) * RAD, R = diag * 1.6, c = new THREE.Vector3(0, yDe((E.zmin + E.zmax) / 2), 0);
   sol.target.position.copy(c); sol.position.set(c.x + Math.sin(az) * Math.cos(el) * R, c.y + Math.sin(el) * R, c.z - Math.cos(az) * Math.cos(el) * R);
-  const k = P.cal; sol.color.setRGB(1, 0.95 - 0.16 * k, 0.9 - 0.4 * k); sol.intensity = 4.6 + 1.0 * (1 - P.sel / 70);
+  const k = P.cal; sol.color.setRGB(1, 0.95 - 0.16 * k, 0.9 - 0.4 * k); sol.intensity = 5.6 + 1.2 * (1 - P.sel / 70);
   sucio = true;
 }
 const centro = new THREE.Vector3();
@@ -365,6 +372,7 @@ function posNombres() {
     for (const f of (ln ? [1, 2.3, 3.6, 4.9] : [1])) {
       if (ln) ln.style.height = base * f + 'px';
       const r = t.tx.getBoundingClientRect(), q = {left: r.left - 3, right: r.right + 3, top: r.top - 3, bottom: r.bottom + 3};
+      if (r.left < 4 || r.right > w - 4 || r.top < 4) continue;                                  // rótulo cortado por el borde
       if (!puestos.some(p => solapa(p, q))) { puestos.push(q); ok = true; break; }
     }
     if (!ok) t.d.style.display = 'none';
@@ -375,8 +383,8 @@ function posNombres() {
 const ajustes = [['r_ex', v => { EX = v; aplicarRelieve(); }, v => v.toFixed(1).replace('.', ',') + '×', 'v_ex'],
   ['r_saz', v => { P.saz = v; ponerSol(); }, v => Math.round(v) + '°', 'v_saz'], ['r_sel', v => { P.sel = v; ponerSol(); }, v => Math.round(v) + '°', 'v_sel'],
   ['r_cal', v => { P.cal = v; ponerSol(); }, v => v.toFixed(2), 'v_cal'], ['r_kw', v => { P.kw = v; }, v => v ? String(v) : 'sin efecto', 'v_kw'],
-  ['r_az', v => { P.azul = v; }, v => v.toFixed(2), 'v_az'], ['r_dof', v => { P.dof = v; }, v => v ? v.toFixed(2) : 'nítido', 'v_dof'], ['r_pap', v => { P.papel = v; }, v => v.toFixed(2), 'v_pap'], ['r_bru', v => { P.bruma = v; kCielo = -1; ponerCielo(); }, v => v ? v.toFixed(2) : 'sin bruma', 'v_bru']];
-const ini = {r_ex: EX, r_saz: E.sol_azimut ?? 310, r_sel: E.sol_elevacion ?? 18, r_cal: E.calidez ?? 0.75, r_kw: E.pincelada ?? 4, r_az: E.sombra_azul ?? 0.6, r_dof: E.desenfoque ?? 0.6, r_pap: E.papel ?? 0.35, r_bru: E.bruma ?? 0.5};
+  ['r_az', v => { P.azul = v; }, v => v.toFixed(2), 'v_az'], ['r_dof', v => { P.dof = v; }, v => v ? v.toFixed(2) : 'nítido', 'v_dof'], ['r_pap', v => { P.papel = v; }, v => v.toFixed(2), 'v_pap'], ['r_nit', v => { P.nit = v; }, v => v.toFixed(2), 'v_nit'], ['r_bru', v => { P.bruma = v; kCielo = -1; ponerCielo(); }, v => v ? v.toFixed(2) : 'sin bruma', 'v_bru']];
+const ini = {r_ex: EX, r_saz: E.sol_azimut ?? 310, r_sel: E.sol_elevacion ?? 18, r_cal: E.calidez ?? 0.75, r_kw: E.pincelada ?? 4, r_az: E.sombra_azul ?? 0.6, r_dof: E.desenfoque ?? 0.2, r_nit: E.nitidez ?? 0.6, r_pap: E.papel ?? 0.35, r_bru: E.bruma ?? 0.5};
 for (const [id, f, fmt, vid] of ajustes) {
   const el = $(id); el.value = ini[id]; const go = () => { const v = parseFloat(el.value); $(vid).textContent = fmt(v); f(v); sucio = true; };
   el.addEventListener('input', go); go();
