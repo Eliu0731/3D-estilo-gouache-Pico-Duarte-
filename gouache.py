@@ -2,7 +2,6 @@
 
     import gouache
     gouache.generar("Pico Duarte")                                   # imagen final
-    gouache.generar("Pico Duarte", desglose=True)                    # + etapas (malla, sombreador, sol, gouache) y video tipo «breakdown»
 
 Pasos, como en el desglose de referencia:
   01 Datos   GEM-15 (DTM 15 m) del área que ve la cámara (se calcula a partir de la posición de la cámara).
@@ -206,8 +205,8 @@ def textura(z, cs, paleta, ex=1.0):
         col = col * (1 - w_n[..., None]) + nieve * w_n[..., None]
     else:
         seca = paleta.startswith("seca")
-        pasto = C((186, 170, 100) if seca else (166, 172, 92)); lat = C((126, 122, 70) if seca else (86, 122, 62))
-        pinar = C((132, 124, 76) if seca else (112, 116, 70)); sabana = C((206, 184, 124) if seca else (194, 178, 112)); roca = C((176, 152, 112))
+        pasto = C((190, 172, 104) if seca else (176, 166, 96)); lat = C((128, 120, 72) if seca else (92, 122, 64))
+        pinar = C((138, 126, 78) if seca else (118, 122, 72)); sabana = C((210, 186, 126) if seca else (204, 180, 118)); roca = C((172, 144, 108))
         w_pin = sm(z + 150 * n1, 1600, 2100)
         bosque = lat * (1 - w_pin[..., None]) + pinar * w_pin[..., None]
         w_pasto = (1 - sm(z + 200 * n1, 700, 1300)) * (1 - sm(pend, 12, 25))           # llanos y valles bajos: pasto/cultivo
@@ -216,7 +215,7 @@ def textura(z, cs, paleta, ex=1.0):
         col = col * (1 - w_sab[..., None]) + sabana * w_sab[..., None]
         w_r = 0.8 * sm(pend * ex ** 0.5 + 4 * n2, 44, 56); col = col * (1 - w_r[..., None]) + roca * w_r[..., None]
         luz = np.clip(0.5 + 0.5 * (gx * -0.5 + gy * 0.5) / (np.hypot(gx, gy) + 1e-3), 0, 1) * sm(pend, 10, 30)   # laderas soleadas más doradas
-        col = col * (1 - 0.3 * luz[..., None]) + C((196, 168, 112)) * 0.3 * luz[..., None]
+        col = col * (1 - 0.36 * luz[..., None]) + C((212, 178, 116)) * 0.36 * luz[..., None]
     col *= (1 + 0.12 * conv + 0.07 * n2 + 0.08 * n3)[..., None]                                     # crestas más claras, vaguadas más oscuras, grano de pincel
     return (np.clip(col, 0, 1) * 255).astype(np.uint8)
 
@@ -299,7 +298,7 @@ def reunir_capas(x0, y0, x1, y1, datos, pueblos=0, picos=0, montanas=0, rios=Fal
 
 
 # ------------------------------------------------------------------ composición
-def gradacion(img, sombra_azul=0.6, calidez=0.6, saturacion=1.12, contraste=1.08):
+def gradacion(img, sombra_azul=0.6, calidez=0.75, saturacion=1.04, contraste=1.08):
     """Paso «06 Gouache»: sombras hacia azul pizarra, luces hacia ocre cálido, un poco más de saturación y contraste."""
     a = np.asarray(img).astype(np.float32) / 255; rgb = a[..., :3]
     lum = rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
@@ -391,12 +390,12 @@ def _fstop(info, focal, ancho, alto, desenfoque, ex):
 
 
 def _params(info, etapa, salida, ancho, alto, muestras, malla, focal, exageracion, sol_az, sol_el, calidez, kuwahara, sombra_azul, desenfoque, bruma, gpu):
-    sx = 1 - 0.35 * calidez
+    sx = 1 - 0.42 * calidez
     return dict(dem=os.path.join(info["carpeta"], "dem.npy"), textura=os.path.join(info["carpeta"], "textura.png"), cs=info["cs"], exageracion=exageracion,
                 x0_km=(info["x0"] - info["origen"][0]) / 1000, y1_km=(info["y1"] - info["origen"][1]) / 1000, malla=malla, malla_npz=os.path.join(info["carpeta"], "malla.npz"),
                 paso=max(1, math.ceil(math.sqrt(info["z"].size / 4.5e6))), etapa=etapa,
                 sol_energia=6.5 if etapa != "arcilla" else 3.5, sol_color=(1.0, 0.93 - 0.12 * calidez, sx), sol_azimut=sol_az, sol_elevacion=sol_el, sol_angulo=1.2,
-                cielo_color=(0.40, 0.52, 0.78), cielo_energia=0.5, exposicion=0.1, bruma=bruma if etapa == "final" else 0.0,
+                cielo_color=(0.40, 0.52, 0.78), cielo_energia=0.55, exposicion=0.25, bruma=bruma if etapa == "final" else 0.0,
                 focal=focal, camara_matriz=info["M"].tolist(), foco_km=info["dist"], fstop=_fstop(info, focal, ancho, alto, desenfoque, exageracion), shift_y=info["encuadre"],
                 ancho=ancho, alto=alto, muestras=muestras, gpu=gpu, kuwahara=kuwahara, sombra_azul=sombra_azul, salida=salida)
 
@@ -409,11 +408,11 @@ def render(par, carpeta, blender, nombre="params.json"):
 
 
 def generar(zona="Pico Duarte", salida=None, lat=None, lon=None, calidad="borrador (1280×720, 16 muestras)", formato="16:9 (video)", azimut=None, elevacion=None,
-            distancia=None, focal=50.0, exageracion=1.5, paleta=PALETAS[0], malla="fija", sol_azimut=None, sol_elevacion=18, calidez=0.6, kuwahara=6,
+            distancia=None, focal=50.0, exageracion=1.5, paleta=PALETAS[0], malla="fija", sol_azimut=None, sol_elevacion=18, calidez=0.75, kuwahara=8,
             sombra_azul=0.6, desenfoque=0.6, bruma=0.0, papel=0.35, titulo=None, subtitulo=None, estilo_titulo="arriba a la izquierda", creditos=None,
-            pueblos=0, picos=0, montanas=0, rios=False, tam_rotulos=None, desglose=False, gpu=False, blender=None, trabajo="trabajo_gouache",
+            pueblos=0, picos=0, montanas=0, rios=False, tam_rotulos=None, gpu=False, blender=None, trabajo="trabajo_gouache",
             datos="datos_gouache", progreso=None, encuadre=-0.08):
-    """Genera la imagen (JPG) y, si desglose=True, las etapas y un video MP4 tipo «breakdown». Devuelve la ruta (o lista de rutas).
+    """Genera la imagen (JPG) y devuelve su ruta.
     desenfoque 0–1 (0 = todo nítido, 1 = maqueta muy marcada); kuwahara 0–14 (tamaño de pincelada; 0 = sin gouache); sombra_azul 0–1; calidez 0–1."""
     P = progreso or (lambda f, t="": None); W0, H0, muestras = CALIDAD[calidad] if isinstance(calidad, str) else calidad
     rel = FORMATOS.get(formato, 16 / 9)
@@ -433,30 +432,17 @@ def generar(zona="Pico Duarte", salida=None, lat=None, lon=None, calidad="borrad
         P(0.2, "Resolución: malla adaptativa (más fina cerca de la cámara)…")
         nv, nf = malla_adaptativa(info, focal, ancho, alto, exageracion, n_col=int(np.clip(ancho * 0.9, 900, 3200)), archivo=os.path.join(info["carpeta"], "malla.npz"))
         print(f"  malla adaptativa: {nv:,} vértices, {nf:,} caras")
-    etapas = [("final", 0.3, 0.9, "Final")]
-    if desglose:
-        etapas = [("arcilla", 0.25, 0.4, "02 Malla"), ("base", 0.4, 0.55, "04 Sombreador base"), ("sol", 0.55, 0.7, "05 Sol"), ("final", 0.7, 0.9, "06-07 Gouache y cámara")]
-    hechas = {}
-    for et, a, b, txt in etapas:
-        P(a, f"Blender: {txt.lower()} ({ancho}×{alto}, {muestras} muestras)…")
-        o = os.path.join(info["carpeta"], f"render_{et}.png")
-        if et == "arcilla": par = _params(info, "arcilla", o, ancho, alto, max(8, muestras // 2), malla, focal, exageracion, (info["az"] + 140) % 360, 40, 0.0, 0, 0, 0, 0, gpu)
-        elif et == "base": par = _params(info, "base", o, ancho, alto, max(8, muestras // 2), malla, focal, exageracion, (info["az"] + 140) % 360, 55, 0.0, 0, 0, 0, 0, gpu)
-        elif et == "sol": par = _params(info, "sol", o, ancho, alto, muestras, malla, focal, exageracion, sol_az, sol_elevacion, calidez, 0, 0, 0, 0, gpu)
-        else: par = _params(info, "final", o, ancho, alto, muestras, malla, focal, exageracion, sol_az, sol_elevacion, calidez, kw, sombra_azul, desenfoque, bruma, gpu)
-        disp = render(par, info["carpeta"], blender, f"params_{et}.json"); print(f"  {txt}: render con {disp}"); hechas[et] = o
+    P(0.3, f"Blender: render ({ancho}×{alto}, {muestras} muestras)…")
+    o = os.path.join(info["carpeta"], "render_final.png")
+    par = _params(info, "final", o, ancho, alto, muestras, malla, focal, exageracion, sol_az, sol_elevacion, calidez, kw, sombra_azul, desenfoque, bruma, gpu)
+    print(f"  render con {render(par, info['carpeta'], blender)}"); hechas = {"final": o}
     P(0.92, "Rótulos, título y créditos…")
     fin = Image.open(hechas["final"]).convert("RGBA")
     if cap: fin = dibujar_capas(fin, cap, dib, tam_rotulos)
     tmp = os.path.join(info["carpeta"], "final_capas.png"); fin.save(tmp)
     componer(tmp, base, nombre, sub, pie, papel, estilo_titulo, sombra_azul, calidez)
     print(f"{nombre}: cumbre/objetivo a {info['h0']:,.0f} m (GEM-15); área {(info['x1'] - info['x0']) / 1000:.0f}×{(info['y1'] - info['y0']) / 1000:.0f} km a {info['cs']:.0f} m; exageración ×{exageracion}")
-    if not desglose: P(1.0, "Listo"); return base
-    P(0.95, "Video del desglose…")
-    import desglose as dg
-    sin_tit = os.path.join(info["carpeta"], "final_sin_titulo.jpg"); componer(tmp, sin_tit, "", "", "", papel, "sin título", sombra_azul, calidez)
-    mp4 = dg.video(hechas, sin_tit, base.replace(".jpg", "_desglose.mp4"), nombre)
-    P(1.0, "Listo"); return [base, mp4]
+    P(1.0, "Listo"); return base
 
 
 if __name__ == "__main__":
@@ -466,8 +452,8 @@ if __name__ == "__main__":
     ap.add_argument("--exageracion", type=float, default=1.5); ap.add_argument("--paleta", default=PALETAS[0]); ap.add_argument("--malla", choices=["fija", "adaptativa"], default="fija")
     ap.add_argument("--sol-elevacion", type=float, default=18); ap.add_argument("--kuwahara", type=float, default=6); ap.add_argument("--desenfoque", type=float, default=0.6)
     ap.add_argument("--pueblos", type=int, default=0); ap.add_argument("--picos", type=int, default=0); ap.add_argument("--montanas", type=int, default=0); ap.add_argument("--rios", action="store_true")
-    ap.add_argument("--desglose", action="store_true"); ap.add_argument("--gpu", action="store_true"); ap.add_argument("--blender"); a = ap.parse_args()
+    ap.add_argument("--gpu", action="store_true"); ap.add_argument("--blender"); a = ap.parse_args()
     cal = next((k for k in CALIDAD if k.startswith(a.calidad)), a.calidad); pal = next((k for k in PALETAS if k.startswith(a.paleta)), a.paleta)
     print(generar(a.zona, a.salida, calidad=cal, azimut=a.azimut, elevacion=a.elevacion, distancia=a.distancia, focal=a.focal, exageracion=a.exageracion, paleta=pal,
                   malla=a.malla, sol_elevacion=a.sol_elevacion, kuwahara=a.kuwahara, desenfoque=a.desenfoque, pueblos=a.pueblos, picos=a.picos, montanas=a.montanas,
-                  rios=a.rios, desglose=a.desglose, gpu=a.gpu, blender=a.blender))
+                  rios=a.rios, gpu=a.gpu, blender=a.blender))

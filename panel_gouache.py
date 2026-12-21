@@ -20,7 +20,7 @@ def _gpu():
 
 def mostrar(carpeta="salidas_gouache"):
     import ipywidgets as W
-    from IPython.display import display, Image as IPImage, Video, clear_output
+    from IPython.display import display, Image as IPImage, clear_output
     gpu = _gpu(); estado = {"blender": None}
     e2 = {"description_width": "150px"}; L = lambda w=460: W.Layout(width=f"{w}px")
     nota = lambda t: W.HTML(f"<span style='font:12px sans-serif;color:#555'>{t}</span>")
@@ -45,7 +45,7 @@ def mostrar(carpeta="salidas_gouache"):
     dd_pal = W.Dropdown(options=gq.PALETAS, value=gq.PALETAS[0], description="Paleta", layout=L(), style=e2)
     dd_malla = W.Dropdown(options=[("Fija (rápida, estable)", "fija"), ("Adaptativa (más fina cerca de la cámara)", "adaptativa")], value="fija",
                           description="Resolución de malla", layout=L(), style=e2)
-    sl_sel = sl("Sol: altura °", 18, 5, 60, 1); sl_saz = sl("Sol: azimut °", -1, -1, 359, 5); sl_cal = sl("Calidez de la luz", 0.6, 0.0, 1.0, 0.05, ".2f")
+    sl_sel = sl("Sol: altura °", 18, 5, 60, 1); sl_saz = sl("Sol: azimut °", -1, -1, 359, 5); sl_cal = sl("Calidez de la luz", 0.75, 0.0, 1.0, 0.05, ".2f")
     html_sol = nota("Sol: azimut −1 = automático (luz rasante de lado). Más bajo = sombras más largas.")
     sl_kw = sl("Pincelada (Kuwahara)", 8, 0, 16, 1); sl_az2 = sl("Sombras azul pizarra", 0.6, 0.0, 1.0, 0.05, ".2f")
     sl_dof = sl("Desenfoque (maqueta)", 0.6, 0.0, 1.0, 0.05, ".2f"); sl_pap = sl("Grano de papel", 0.35, 0.0, 1.0, 0.05, ".2f")
@@ -57,7 +57,6 @@ def mostrar(carpeta="salidas_gouache"):
     t_tit = W.Text(value="", placeholder="vacío = nombre de la zona", description="Título", layout=L(), style=e2)
     t_sub = W.Text(value="", placeholder="vacío = automático", description="Subtítulo", layout=L(), style=e2)
     dd_tit = W.Dropdown(options=["arriba a la izquierda", "abajo a la izquierda", "sin título"], value="arriba a la izquierda", description="Título", layout=L(), style=e2)
-    cb_des = W.Checkbox(value=False, description="Desglose: etapas + video MP4 (≈4 renders)", indent=False)
     # ---- capas (pueblos, picos, montañas, ríos)
     cb_pu = W.Checkbox(value=False, description="Pueblos", indent=False); cb_pi = W.Checkbox(value=True, description="Picos", indent=False)
     cb_mo = W.Checkbox(value=False, description="Montañas", indent=False); cb_ri = W.Checkbox(value=False, description="Ríos", indent=False)
@@ -99,12 +98,11 @@ def mostrar(carpeta="salidas_gouache"):
                                sombra_azul=sl_az2.value, desenfoque=sl_dof.value, bruma=sl_bru.value, papel=sl_pap.value, titulo=t_tit.value or None,
                                subtitulo=t_sub.value or None, estilo_titulo=dd_tit.value, creditos={k: w.value for k, w in cw.items()},
                                pueblos=n_pu.value if cb_pu.value else 0, picos=n_pi.value if cb_pi.value else 0, montanas=3 if cb_mo.value else 0,
-                               rios=cb_ri.value, tam_rotulos=tam, desglose=cb_des.value, gpu=cb_gpu.value and bool(gpu), blender=estado["blender"],
+                               rios=cb_ri.value, tam_rotulos=tam, gpu=cb_gpu.value and bool(gpu), blender=estado["blender"],
                                progreso=prog, encuadre=sl_en.value)
                 rutas = r if isinstance(r, list) else [r]
                 barra.bar_style = "success"; prog(1, f"Listo en {time.time() - t0:.0f} s")
                 display(IPImage(filename=rutas[0], width=960))
-                if len(rutas) > 1: display(Video(rutas[1], embed=True, width=960))
                 if cb_desc.value:
                     try:
                         from google.colab import files
@@ -115,7 +113,7 @@ def mostrar(carpeta="salidas_gouache"):
             finally: b.disabled = False
     b.on_click(generar)
 
-    t1 = W.VBox([dd_zona, caja_pers, W.HTML("<b>Cámara</b>"), sl_az, sl_el, sl_di, sl_fo, sl_en, html_cam, W.HTML("<b>Salida</b>"), dd_cal, dd_fmt, cb_des,
+    t1 = W.VBox([dd_zona, caja_pers, W.HTML("<b>Cámara</b>"), sl_az, sl_el, sl_di, sl_fo, sl_en, html_cam, W.HTML("<b>Salida</b>"), dd_cal, dd_fmt,
                  W.HBox([cb_gpu, cb_desc]), html_gpu, b, barra, etq, out])
     t2 = W.VBox([W.HTML("<b>Relieve</b>"), sl_ex, dd_pal, dd_malla, W.HTML("<b>Sol</b>"), sl_sel, sl_saz, sl_cal, html_sol,
                  W.HTML("<b>Gouache y cámara</b>"), sl_kw, sl_az2, sl_dof, sl_pap, sl_bru, html_gou])
