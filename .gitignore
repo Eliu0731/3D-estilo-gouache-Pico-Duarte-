@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+trabajo_gouache/
+datos_gouache/
+salidas_gouache/
+blender_portable/
