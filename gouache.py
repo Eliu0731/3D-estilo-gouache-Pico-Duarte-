@@ -274,23 +274,29 @@ def dibujar_capas(img, capas, info, tam=None):
 
 
 def reunir_capas(x0, y0, x1, y1, datos, pueblos=0, picos=0, montanas=0, rios=False, z=None, cs=15.0):
-    """Busca las capas dentro del área (UTM). Las alturas de los picos se leen del DEM (máximo a ≤ 400 m del punto), nunca de GeoNames."""
+    """Busca las capas dentro del área (UTM). Picos: todos los de GeoNames en el área; altura y posición = máximo del DTM a ≤ 300 m del punto (nunca la altura de GeoNames),
+    ordenados por esa altura y separados ~6 % del lado del área."""
     from shapely.geometry import box
     g = box(x0 + 300, y0 + 300, x1 - 300, y1 - 300); cap = {"pueblos": [], "picos": [], "montanas": [], "rios": []}; fuentes = []
     if pueblos: cap["pueblos"] = capas_geo.pueblos(g, datos, int(pueblos))
     if montanas: cap["montanas"] = capas_geo.montanas(g, datos, int(montanas))
     if picos:
-        ks = capas_geo.cimas(g, datos, int(picos) * 3); out = []
-        for nom, _, x, y in ks:
+        # todos los picos de GeoNames dentro del área (PK, MT, HLL); la altura y la posición fina salen del DTM y se ordenan por esa altura
+        try: filas = [r for r in capas_geo._geonames(datos) if r[7] in ("PK", "MT", "HLL")]
+        except Exception as e: print("  (picos no disponibles:", repr(e)[:90], ")"); filas = []
+        out = []
+        for nom, _, _, _, x, y in capas_geo._a_utm(filas):
             if nom in CUMBRES: x, y = a_utm(CUMBRES[nom][1], CUMBRES[nom][0])
-            j, i = int((x - x0) / cs), int((y1 - y) / cs); r = int(400 / cs)
+            if not g.contains(capas_geo._punto(x, y)): continue
+            j, i = int((x - x0) / cs), int((y1 - y) / cs); r = int(300 / cs)
             ven = z[max(0, i - r):i + r + 1, max(0, j - r):j + r + 1]
             if ven.size == 0: continue
             a, b = np.unravel_index(np.argmax(ven), ven.shape); ii, jj = max(0, i - r) + a, max(0, j - r) + b
             out.append((nom, float(z[ii, jj]), x0 + (jj + .5) * cs, y1 - (ii + .5) * cs))
         out.sort(key=lambda c: -c[1]); uni = []
-        for c in out:
-            if all(math.hypot(c[2] - u[2], c[3] - u[3]) > 700 for u in uni): uni.append(c)
+        sep = max(700.0, 0.06 * max(x1 - x0, y1 - y0))                                  # ~1 km en un bloque de 16 km
+        for c in out:                                                                   # sin repetir nombre (GeoNames trae duplicados con otra mayúscula)
+            if all(math.hypot(c[2] - u[2], c[3] - u[3]) > sep and c[0].lower() != u[0].lower() for u in uni): uni.append(c)
         cap["picos"] = uni[:int(picos)]
     if rios: cap["rios"] = capas_geo.rios(g, datos, f"gouache_{int(x0)}_{int(y0)}")
     if cap["pueblos"] or cap["picos"] or cap["montanas"]: fuentes.append("GeoNames")

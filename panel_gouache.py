@@ -121,7 +121,7 @@ def mostrar(carpeta="salidas_gouache"):
     # ---- capas (pueblos, picos, montañas, ríos)
     cb_pu = W.Checkbox(value=False, description="Pueblos", indent=False); cb_pi = W.Checkbox(value=True, description="Picos", indent=False)
     cb_mo = W.Checkbox(value=False, description="Montañas", indent=False); cb_ri = W.Checkbox(value=False, description="Ríos", indent=False)
-    n_pu = W.IntSlider(value=4, min=1, max=12, description="n.º pueblos", layout=L(300)); n_pi = W.IntSlider(value=4, min=1, max=12, description="n.º picos", layout=L(300))
+    n_pu = W.IntSlider(value=4, min=1, max=12, description="n.º pueblos", layout=L(300)); n_pi = W.IntSlider(value=10, min=1, max=25, description="n.º picos", layout=L(300))
     t_pu = W.IntSlider(value=100, min=50, max=250, step=10, description="tam. %", layout=L(300)); t_pi = W.IntSlider(value=100, min=50, max=250, step=10, description="tam. %", layout=L(300))
     t_mo = W.IntSlider(value=100, min=50, max=250, step=10, description="tam. montañas %", layout=L(300), style={"description_width": "110px"})
     html_cap = nota("Las alturas de los picos se leen del DTM GEM-15 (no de GeoNames). Los rótulos detrás de una montaña se ocultan.")

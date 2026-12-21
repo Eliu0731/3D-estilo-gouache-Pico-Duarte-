@@ -281,8 +281,8 @@ const ets = (E.etiquetas || []).map(e => {
 const v3 = new THREE.Vector3();
 function visible(x, y, zm) {
   const p = new THREE.Vector3(X(x), yDe(zm) + 0.02, Zc(y)), c = camera.position, N = 48;
-  for (let s = 1; s < N * 0.95; s++) { const f = s / N, qx = c.x + (p.x - c.x) * f, qy = c.y + (p.y - c.y) * f, qz = c.z + (p.z - c.z) * f, lx = qx + WK / 2, ly = qz + HK / 2;
-    if (lx < 0 || ly < 0 || lx > WK || ly > HK) continue; if (yDe(hM(lx, ly)) > qy + 0.01) return false; }
+  for (let s = 1; s < N * 0.9; s++) { const f = s / N, qx = c.x + (p.x - c.x) * f, qy = c.y + (p.y - c.y) * f, qz = c.z + (p.z - c.z) * f, lx = qx + WK / 2, ly = qz + HK / 2;
+    if (lx < 0 || ly < 0 || lx > WK || ly > HK) continue; if (yDe(hM(lx, ly)) > qy + 0.02) return false; }
   return true;
 }
 const solapa = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -295,8 +295,14 @@ function posNombres() {
     const zm = e.c === 'pico' ? e.z : hM(e.x, e.y); v3.set(X(e.x), yDe(zm), Zc(e.y)).project(camera);
     if (v3.z > 1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1 || !visible(e.x, e.y, zm)) { t.d.style.display = 'none'; continue; }
     t.d.style.display = 'flex'; t.d.style.left = (v3.x + 1) / 2 * w + 'px'; t.d.style.top = (1 - v3.y) / 2 * h + 'px';
-    const r = t.tx.getBoundingClientRect(), q = {left: r.left - 3, right: r.right + 3, top: r.top - 3, bottom: r.bottom + 3};
-    if (puestos.some(p => solapa(p, q))) t.d.style.display = 'none'; else puestos.push(q);
+    // si choca con otro rótulo, un pico prueba con la línea más larga (rótulo más arriba) antes de ocultarse
+    const ln = t.d.querySelector('.ln'), base = Math.max(20, 0.036 * Math.min(w, h)); let ok = false;
+    for (const f of (ln ? [1, 2.3, 3.6, 4.9] : [1])) {
+      if (ln) ln.style.height = base * f + 'px';
+      const r = t.tx.getBoundingClientRect(), q = {left: r.left - 3, right: r.right + 3, top: r.top - 3, bottom: r.bottom + 3};
+      if (!puestos.some(p => solapa(p, q))) { puestos.push(q); ok = true; break; }
+    }
+    if (!ok) t.d.style.display = 'none';
   }
 }
 
