@@ -3,11 +3,72 @@
     import panel_gouache as pg
     pg.mostrar()
 """
-import os, time, traceback
+import os, threading, time, traceback
 import gouache as gq
+import interactivo
 
 CAMPOS = [("elaboracion", "Elaboración", "Quién hizo el mapa"), ("dem", "Datos de relieve", "Fuente del DTM"),
           ("render", "Render", "Vacío = se omite"), ("nota", "Nota", "Texto final del pie; vacío = sin nota")]
+
+
+PUERTO = 8765
+
+
+def _servir(carpeta):
+    """Sirve la carpeta de salidas por HTTP dentro de Colab para ver el visor en un marco o en otra pestaña.
+    El servidor se guarda en `sys` para que sobreviva a importlib.reload y a volver a correr la celda; si el puerto
+    está ocupado (p. ej. por un servidor de una versión anterior), usa el siguiente libre."""
+    import functools, http.server, socketserver, sys
+    carpeta = os.path.abspath(carpeta)
+    reg = getattr(sys, "_gouache_servidor", None)
+    if reg and reg.get("carpeta") == carpeta: return reg["puerto"]
+    if reg:
+        try: reg["srv"].shutdown(); reg["srv"].server_close()
+        except Exception: pass
+
+    class Manejador(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k): pass
+
+    class Servidor(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    h = functools.partial(Manejador, directory=carpeta)
+    srv = None
+    for p in [PUERTO] + list(range(PUERTO + 1, PUERTO + 30)) + [0]:
+        try: srv = Servidor(("", p), h); break
+        except OSError: continue
+    if srv is None: raise OSError("No encontré un puerto libre para el visor")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    sys._gouache_servidor = dict(srv=srv, carpeta=carpeta, puerto=srv.server_address[1])
+    return srv.server_address[1]
+
+
+def _en_colab():
+    try:
+        import google.colab  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+
+def _ver(ruta, carpeta, alto=720):
+    """Muestra el visor en un marco (Colab) y da un enlace para abrirlo en otra pestaña."""
+    import html
+    from IPython.display import display, HTML, IFrame
+    n = os.path.basename(ruta)
+    if _en_colab():
+        from google.colab import output
+        pu = _servir(carpeta)
+        try:
+            url = output.eval_js(f"google.colab.kernel.proxyPort({pu})")
+            display(HTML(f"<a href='{html.escape(url + n)}' target='_blank' style='font-size:15px'>↗ Abrir el 3D en una pestaña nueva</a>"
+                         " <small>(pantalla completa; ahí funciona siempre «Guardar JPG»)</small>"))
+        except Exception: pass
+        output.serve_kernel_port_as_iframe(pu, path=f"/{n}", height=alto, width="100%")
+    else:
+        display(IFrame(os.path.relpath(ruta), width="100%", height=alto))
 
 
 def _gpu():
@@ -119,6 +180,40 @@ def mostrar(carpeta="salidas_gouache"):
                  W.HTML("<b>Gouache y cámara</b>"), sl_kw, sl_az2, sl_dof, sl_pap, sl_bru, html_gou])
     t3 = W.VBox([html_cap, W.HBox([cb_pu, n_pu, t_pu]), W.HBox([cb_pi, n_pi, t_pi]), W.HBox([cb_mo, t_mo]), cb_ri])
     t4 = W.VBox([dd_tit, t_tit, t_sub, *[cw[k] for k, _, _ in CAMPOS], vista])
-    tab = W.Tab(children=[t1, t2, t3, t4])
-    for i, n in enumerate(["Generar", "Estilo", "Capas", "Título y créditos"]): tab.set_title(i, n)
+    # ---- 3D interactivo (HTML que se gira con el ratón, como zona3D): usa la zona, el estilo, las capas y los créditos de las otras pestañas
+    sl_aw = sl("Ancho del bloque (km)", 16.0, 4.0, 40.0, 1.0, ".0f"); sl_ah = sl("Alto del bloque (km)", 12.0, 4.0, 40.0, 1.0, ".0f")
+    dd_det = W.Dropdown(options=[("640 (ligero)", 640), ("1024 (normal)", 1024), ("1600 (detalle)", 1600)], value=1024, description="Detalle 3D", layout=L(), style=e2)
+    b3 = W.Button(description="Generar 3D interactivo", button_style="primary", icon="cube", layout=W.Layout(width="240px"))
+    barra3 = W.FloatProgress(value=0, min=0, max=1, description="Progreso", layout=L(520), style=e2); etq3 = nota("En espera"); out3 = W.Output()
+    def prog3(f, t=""): barra3.value = max(0, min(1, f)); etq3.value = f"<span style='font:12px sans-serif'><b>{int(barra3.value * 100)} %</b> · {t}</span>"
+    def generar3(_):
+        b3.disabled = True; barra3.bar_style = "info"
+        with out3:
+            clear_output(wait=True)
+            try:
+                pers = dd_zona.value not in gq.ZONAS; zona = dd_zona.value if not pers else "Personalizada"
+                if pers: gq.ZONAS["Personalizada"] = (t_lat.value, t_lon.value, cb_cumbre.value, sl_az.value, sl_el.value, sl_di.value, "República Dominicana")
+                sal = os.path.join(carpeta, f"gouache3d_{zona.split(' (')[0].replace(' ', '_')}.html")
+                r = interactivo.generar_html(zona, sal, ancho_km=sl_aw.value, alto_km=sl_ah.value, detalle=dd_det.value, exageracion=sl_ex.value, paleta=dd_pal.value,
+                                             azimut=sl_az.value, elevacion=sl_el.value, sol_azimut=None if sl_saz.value < 0 else sl_saz.value, sol_elevacion=sl_sel.value,
+                                             calidez=sl_cal.value, pincelada=min(8, round(sl_kw.value / 2)), sombra_azul=sl_az2.value, desenfoque=sl_dof.value,
+                                             papel=sl_pap.value, titulo=t_tit.value or None, subtitulo=t_sub.value or None, creditos={k: w.value for k, w in cw.items()},
+                                             pueblos=n_pu.value if cb_pu.value else 0, picos=n_pi.value if cb_pi.value else 0, montanas=3 if cb_mo.value else 0,
+                                             rios=cb_ri.value, progreso=prog3)
+                barra3.bar_style = "success"; _ver(r, carpeta)
+                b_dl = W.Button(description="Descargar el visor (HTML)", icon="download", layout=W.Layout(width="260px"))
+                def bajar(_):
+                    try:
+                        from google.colab import files; files.download(r)
+                    except ImportError: print("Archivo en", os.path.abspath(r))
+                b_dl.on_click(bajar); display(b_dl, nota("El archivo abre en cualquier navegador, sin internet. Gíralo con el ratón y pulsa «Guardar JPG de esta vista»."))
+            except SystemExit as e: barra3.bar_style = "danger"; print(e)
+            except Exception: barra3.bar_style = "danger"; traceback.print_exc()
+            finally: b3.disabled = False
+    b3.on_click(generar3)
+    t5 = W.VBox([nota("Bloque 3D que se gira con el ratón, con los efectos gouache en tiempo real (pinceladas, desenfoque tipo maqueta, sombras azul pizarra). "
+                      "Usa la zona de «Generar» y los ajustes de «Estilo», «Capas» y «Título y créditos». No necesita Blender ni GPU."),
+                 sl_aw, sl_ah, dd_det, b3, barra3, etq3, out3])
+    tab = W.Tab(children=[t1, t5, t2, t3, t4])
+    for i, n in enumerate(["Imagen (Blender)", "3D interactivo", "Estilo", "Capas", "Título y créditos"]): tab.set_title(i, n)
     display(tab); return tab

@@ -17,9 +17,18 @@ hecho con el **DTM GEM-15 de Google (15 m)** y **Blender (Cycles)**. Todo corre 
 | 06 Gouache | Filtro Kuwahara anisotrópico en el compositor de Blender (pinceladas que siguen las formas) + gradación: sombras azul pizarra, luces ocre, grano de papel. |
 | 07 Cámara | Perspectiva con poca profundidad de campo: la apertura se calcula con la distancia real al relieve para que la montaña parezca una maqueta. |
 
+## 3D interactivo (como zona3D)
+
+Pestaña **«3D interactivo»** del panel (o `interactivo.generar_html("Pico Duarte", picos=6)`): un **HTML autónomo** con el bloque 3D que se gira con el ratón
+(arrastrar gira, rueda acerca, clic derecho mueve) y abre sin internet. Los efectos gouache se calculan en el navegador en tiempo real (three.js):
+pinceladas (filtro Kuwahara), desenfoque tipo maqueta según la profundidad (el foco sigue al centro de la vista), sombras azul pizarra, luces ocre y grano de papel.
+El cuadro **Ajustes** del visor cambia la exageración, el sol (azimut, altura, calidez), la pincelada, las sombras, el desenfoque y el papel; enciende o apaga
+pueblos, picos, montañas y ríos; gira solo; vuelve a la vista inicial y **guarda un JPG** (2,5× la pantalla, con título, nombres y créditos).
+No necesita Blender ni GPU. Tamaño del bloque y «Detalle 3D» (640, 1024 o 1600 puntos por lado) en el panel.
+
 ## Panel (Colab)
 
-- **Generar**: zona (Pico Duarte, Loma La Rucilla, Alto de la Bandera, Valle de Constanza o coordenadas propias), cámara (azimut, inclinación, distancia, lente, encuadre), calidad, formato (16:9, 4:5, 1:1, 3:2), GPU.
+- **Imagen (Blender)**: zona (Pico Duarte, Loma La Rucilla, Alto de la Bandera, Valle de Constanza o coordenadas propias), cámara (azimut, inclinación, distancia, lente, encuadre), calidad, formato (16:9, 4:5, 1:1, 3:2), GPU.
 - **Estilo**: exageración, paleta (trópico, alpina, seca), malla fija o adaptativa, sol (altura, azimut, calidez), pincelada, sombras azul pizarra, desenfoque, grano de papel, bruma.
 - **Capas**: pueblos, picos, montañas y ríos. Las alturas de los picos se leen del **DTM GEM-15** (máximo a ≤ 400 m del punto), nunca de GeoNames; los rótulos que quedan detrás de una montaña se ocultan.
 - **Título y créditos**: posición del título y pie editable (por defecto `@elisaurysuárez`).
@@ -39,6 +48,7 @@ Línea de comandos: `python gouache.py "Pico Duarte" --picos 4 --calidad media -
 
 - `gouache.py`: datos, cámara, sombreador base, rótulos, composición.
 - `render_gouache.py`: escena de Blender (malla, luz, cámara, Kuwahara).
+- `interactivo.py`, `visor_gouache.html` y `visor3d_three.js` (three.js r160, MIT): el 3D interactivo.
 - `panel_gouache.py` y `gouache_pico_duarte_colab.ipynb`: panel de Colab.
 - `gem15.py`: acceso al GEM-15 (COG en Google Cloud; en Colab lee por rangos, si falla baja la celda de ~200 MB).
 - `capas_geo.py`: GeoNames (pueblos, picos, montañas) y OpenStreetMap (ríos).

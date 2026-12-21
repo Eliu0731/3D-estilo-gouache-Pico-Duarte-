@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITULO__ · Gouache 3D</title>
+<style>
+/*__FUENTES__*/
+html,body{margin:0;height:100%;background:#e9e1d0;overflow:hidden;font-family:'Fira Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#2b2a26}
+#lienzo{position:absolute;inset:0}
+#lienzo canvas{display:block;width:100%;height:100%}
+.capa{position:absolute;pointer-events:none}
+#cab{left:3.4vmin;top:3vmin}
+#tit{font-weight:500;font-size:max(28px,6.4vmin);line-height:1.02;color:#2e2a22;letter-spacing:.01em}
+#sub{font-weight:300;font-size:max(12px,2.1vmin);color:#5d5648;margin-top:.8vmin}
+#pie{left:3.4vmin;bottom:2.4vmin;max-width:66%;font-weight:300;font-size:max(9px,1.25vmin);color:#6d6556;line-height:1.35}
+#autor{right:3.4vmin;bottom:2.4vmin;font-size:max(12px,1.6vmin);color:#5d5648}
+#nombres{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.et{position:absolute;white-space:nowrap;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center}
+.et .tx{color:#fffdf6;text-shadow:0 1px 2px rgba(20,24,40,.85),0 0 6px rgba(20,24,40,.6);text-align:center;line-height:1.1}
+.et .ln{width:1.5px;background:rgba(255,253,246,.9)}
+.et .pt{width:7px;height:7px;border-radius:50%;background:#fffdf6;border:1.5px solid #252a3a;margin-bottom:-5px}
+.pico .tx{font-weight:500;font-size:max(11px,1.65vmin)}
+.pico .tx small{display:block;font-weight:400;font-size:.85em;opacity:.95}
+.pico .ln{height:max(20px,3.6vmin)}
+.pueblo{transform:translate(-4px,-50%);flex-direction:row}
+.pueblo .pt{width:6px;height:6px;margin:0 4px 0 0}
+.pueblo .tx{font-size:max(10px,1.45vmin);font-weight:500}
+.montana{transform:translate(-50%,-50%)}
+.montana .tx{font-size:max(10px,1.4vmin);font-style:italic;letter-spacing:.16em;text-transform:uppercase;color:#fbf1dc}
+.rio{transform:translate(-50%,-50%)}
+.rio .tx{font-size:max(10px,1.35vmin);font-style:italic;color:#d9ecff}
+#mando{position:absolute;right:2.6vmin;top:3vmin;background:rgba(30,28,24,.86);border:1px solid #4a4438;border-radius:10px;padding:10px 12px;font-size:13px;color:#e8e2d6;
+  width:228px;user-select:none;max-height:calc(100vh - 6vmin);overflow-y:auto;box-sizing:border-box}
+#mando.cerrado .cuerpo{display:none}
+#mando .fila{display:flex;align-items:center;justify-content:space-between;margin:6px 0;gap:6px}
+#mando label{cursor:pointer}
+#mando input[type=range]{width:100%;margin:2px 0 4px}
+#mando button{width:100%;margin-top:6px;padding:6px;border-radius:6px;border:1px solid #5a5246;background:#3a352d;color:#f4efe5;font:inherit;cursor:pointer}
+#mando button:hover{background:#4a4439}
+#mando .t{font-weight:500;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+#mando .x{margin-left:10px;padding:0 4px;color:#b0a898;cursor:pointer;font-size:15px}
+#mando.oculto{display:none}
+#mando .sec{margin-top:10px;padding-top:8px;border-top:1px solid #4a4438;font-weight:500;color:#d9c9a8;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+#mando .val{color:#fff;font-variant-numeric:tabular-nums}
+#abrir{position:absolute;right:2.6vmin;top:3vmin;display:none;padding:6px 12px;border-radius:16px;border:1px solid #5a5246;background:rgba(30,28,24,.86);color:#e8e2d6;font:inherit;font-size:13px;cursor:pointer}
+#ayuda{position:absolute;left:50%;bottom:1.1vmin;transform:translateX(-50%);font-size:12px;color:#8a8170;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<div id="nombres"></div>
+<div id="cab" class="capa"><div id="tit"></div><div id="sub"></div></div>
+<div id="pie" class="capa"></div>
+<div id="autor" class="capa"></div>
+<div id="mando">
+  <div class="t"><span id="mt" style="flex:1">Ajustes <span id="mf">▾</span></span><span class="x" id="cerrar" title="Ocultar (tecla H)">✕</span></div>
+  <div class="cuerpo">
+    <div class="sec">Relieve</div>
+    <div class="fila"><span>Exageración</span><span id="v_ex" class="val"></span></div>
+    <input id="r_ex" type="range" min="1" max="3" step="0.1">
+    <div class="sec">Sol</div>
+    <div class="fila"><span>Azimut</span><span id="v_saz" class="val"></span></div>
+    <input id="r_saz" type="range" min="0" max="359" step="1">
+    <div class="fila"><span>Altura</span><span id="v_sel" class="val"></span></div>
+    <input id="r_sel" type="range" min="4" max="70" step="1">
+    <div class="fila"><span>Calidez</span><span id="v_cal" class="val"></span></div>
+    <input id="r_cal" type="range" min="0" max="1" step="0.05">
+    <div class="sec">Gouache</div>
+    <div class="fila"><span>Pincelada</span><span id="v_kw" class="val"></span></div>
+    <input id="r_kw" type="range" min="0" max="8" step="1">
+    <div class="fila"><span>Sombras azul pizarra</span><span id="v_az" class="val"></span></div>
+    <input id="r_az" type="range" min="0" max="1" step="0.05">
+    <div class="fila"><span>Desenfoque (maqueta)</span><span id="v_dof" class="val"></span></div>
+    <input id="r_dof" type="range" min="0" max="1" step="0.05">
+    <div class="fila"><span>Grano de papel</span><span id="v_pap" class="val"></span></div>
+    <input id="r_pap" type="range" min="0" max="1" step="0.05">
+    <div class="sec">Capas</div>
+    <div class="fila"><label><input type="checkbox" id="c_pueblo" checked> Pueblos</label><label><input type="checkbox" id="c_pico" checked> Picos</label></div>
+    <div class="fila"><label><input type="checkbox" id="c_montana" checked> Montañas</label><label><input type="checkbox" id="c_rio" checked> Ríos</label></div>
+    <div class="sec">Vista</div>
+    <div class="fila"><label><input type="checkbox" id="e_vuelo"> Girar solo</label></div>
+    <button id="b_ini">Vista inicial</button>
+    <button id="b_jpg">Guardar JPG de esta vista</button>
+  </div>
+</div>
+<button id="abrir" title="Mostrar (tecla H)">⚙ Ajustes</button>
+<div id="ayuda">Arrastra para girar · rueda para acercar · clic derecho para mover (el foco sigue al centro)</div>
+<script>/*__THREE__*/</script>
+<script>
+(function(){
+const E = /*__ESCENA__*/null;
+const THREE = window.THREE, OrbitControls = window.OrbitControls;
+const $ = id => document.getElementById(id);
+const PI = Math.PI, RAD = PI / 180, FOV = 30;
+const FONDO = new THREE.Color('#e9e1d0'), PARED = '#8a7458', BASE = '#5d4f3e';
+
+// ======================================================================= datos
+const W = E.ancho, H = E.alto, WK = E.ancho_km, HK = E.alto_km;
+const bin = atob(E.alturas), Zm = new Float32Array(W * H);
+for (let i = 0; i < W * H; i++) Zm[i] = E.zmin + (bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8)) / 65535 * (E.zmax - E.zmin);
+let EX = E.exageracion || 1.5;
+const relieveKm = Math.max(50, E.zmax - E.zmin) / 1000;
+const yDe = m => (m - E.zmin) / 1000 * EX;
+const baseY = () => -(0.18 * relieveKm * EX + 0.06 * Math.max(WK, HK) / 10);
+function hM(x, y) {
+  const fx = Math.min(W - 1.001, Math.max(0, x / WK * (W - 1))), fy = Math.min(H - 1.001, Math.max(0, y / HK * (H - 1)));
+  const j = Math.floor(fx), i = Math.floor(fy), a = fx - j, b = fy - i, k = i * W + j;
+  return (Zm[k] * (1 - a) + Zm[k + 1] * a) * (1 - b) + (Zm[k + W] * (1 - a) + Zm[k + W + 1] * a) * b;
+}
+const X = x => x - WK / 2, Zc = y => y - HK / 2;
+$('tit').textContent = E.titulo || ''; $('sub').textContent = E.subtitulo || ''; $('pie').textContent = E.pie || ''; $('autor').textContent = E.autor || '';
+
+// ======================================================================= render y escena
+const cont = $('lienzo');
+const renderer = new THREE.WebGLRenderer({antialias: false, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+cont.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = FONDO.clone().convertSRGBToLinear();
+const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 500);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = PI * 0.49;
+const cielo = new THREE.HemisphereLight(0x9fb4da, 0x7a6a50, 1.5); scene.add(cielo);     // relleno azul pizarra desde arriba
+const sol = new THREE.DirectionalLight(0xffffff, 2.6); scene.add(sol); scene.add(sol.target);
+const diag = Math.hypot(WK, HK);
+sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
+Object.assign(sol.shadow.camera, {left: -diag * 0.6, right: diag * 0.6, top: diag * 0.6, bottom: -diag * 0.6, near: 0.5, far: diag * 4 + 20});
+sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.02;
+
+// superficie
+const geo = new THREE.BufferGeometry(), pos = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2);
+for (let i = 0; i < H; i++) for (let j = 0; j < W; j++) { const k = i * W + j; pos[3 * k] = X(j / (W - 1) * WK); pos[3 * k + 2] = Zc(i / (H - 1) * HK); uv[2 * k] = j / (W - 1); uv[2 * k + 1] = 1 - i / (H - 1); }
+const idx = new Uint32Array((W - 1) * (H - 1) * 6); let n = 0;
+for (let i = 0; i < H - 1; i++) for (let j = 0; j < W - 1; j++) { const a = i * W + j, b = a + 1, c = a + W, d = c + 1; idx.set([a, c, b, b, c, d], n); n += 6; }
+geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+const matSup = new THREE.MeshLambertMaterial({color: 0xffffff});
+const sup = new THREE.Mesh(geo, matSup); sup.castShadow = true; sup.receiveShadow = true; scene.add(sup);
+const matPared = new THREE.MeshLambertMaterial({color: PARED, side: THREE.DoubleSide}), bordes = [];
+function borde(puntos) {
+  const g = new THREE.BufferGeometry(), m = puntos.length, p = new Float32Array(m * 6), ix = [];
+  for (let k = 0; k < m - 1; k++) { const a = 2 * k; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(ix);
+  const mesh = new THREE.Mesh(g, matPared); mesh.receiveShadow = true; scene.add(mesh); bordes.push({g, puntos});
+}
+borde([...Array(W).keys()]); borde([...Array(W).keys()].map(j => (H - 1) * W + j)); borde([...Array(H).keys()].map(i => i * W)); borde([...Array(H).keys()].map(i => i * W + W - 1));
+const base = new THREE.Mesh(new THREE.PlaneGeometry(WK, HK), new THREE.MeshLambertMaterial({color: BASE, side: THREE.DoubleSide})); base.rotation.x = -PI / 2; scene.add(base);
+
+// textura: color base gouache (hecho en Python) + ríos pintados encima
+const img = new Image(), tcan = document.createElement('canvas'), tctx = tcan.getContext('2d'); let tex = null;
+const RIOS = E.rios || [];
+const vis = {pueblo: true, pico: true, montana: true, rio: true};
+function pintarTextura() {
+  if (!img.width) return;
+  const kt = Math.min(1, (renderer.capabilities.maxTextureSize || 8192) / Math.max(img.width, img.height));
+  tcan.width = Math.round(img.width * kt); tcan.height = Math.round(img.height * kt); tctx.drawImage(img, 0, 0, tcan.width, tcan.height);
+  if (vis.rio && RIOS.length) {
+    const sx = tcan.width / WK, sy = tcan.height / HK; tctx.lineJoin = 'round'; tctx.lineCap = 'round';
+    for (const [col, an] of [['rgba(40,60,80,0.35)', 4.2], ['rgba(150,195,230,0.95)', 2.2]]) {
+      tctx.strokeStyle = col;
+      for (const r of RIOS) { tctx.lineWidth = an * (r.m ? 1.4 : 1) * Math.max(1, tcan.width / 2400); tctx.beginPath(); r.p.forEach((q, k) => k ? tctx.lineTo(q[0] * sx, q[1] * sy) : tctx.moveTo(q[0] * sx, q[1] * sy)); tctx.stroke(); }
+    }
+  }
+  if (!tex) { tex = new THREE.CanvasTexture(tcan); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); matSup.map = tex; matSup.needsUpdate = true; }
+  else tex.needsUpdate = true;
+  sucio = true;
+}
+
+// ======================================================================= pasadas: escena -> Kuwahara -> desenfoque H -> desenfoque V -> color y papel
+const P = {kw: 4, azul: 0.6, dof: 0.6, papel: 0.35, cal: 0.75, saz: 0, sel: 18};
+const tipo = THREE.HalfFloatType;
+const rtEsc = new THREE.WebGLRenderTarget(4, 4, {type: tipo}); rtEsc.depthTexture = new THREE.DepthTexture(4, 4); rtEsc.depthTexture.type = THREE.UnsignedIntType;
+const rtA = new THREE.WebGLRenderTarget(4, 4, {type: tipo}), rtB = new THREE.WebGLRenderTarget(4, 4, {type: tipo});
+const cOrto = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), escQ = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); escQ.add(quad);
+const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const res = new THREE.Vector2(4, 4);
+const matKw = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}, uR: {value: 4}}, vertexShader: VS, fragmentShader: `
+varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes; uniform float uR;
+void main(){
+  vec2 px = 1.0 / uRes; int R = int(uR + 0.5);
+  if (R < 1) { gl_FragColor = texture2D(tC, vUv); return; }
+  vec3 m[4]; vec3 s[4]; float nn[4];
+  for (int q = 0; q < 4; q++) { m[q] = vec3(0.0); s[q] = vec3(0.0); nn[q] = 0.0; }
+  for (int j = -8; j <= 8; j++) { if (abs(j) > R) continue;
+    for (int i = -8; i <= 8; i++) { if (abs(i) > R) continue;
+      if (float(i * i + j * j) > float(R * R) + 0.5) continue;                 // sectores dentro de un círculo: pinceladas más redondas
+      vec3 c = texture2D(tC, vUv + vec2(float(i), float(j)) * px).rgb;
+      if (i <= 0 && j <= 0) { m[0] += c; s[0] += c * c; nn[0] += 1.0; }
+      if (i >= 0 && j <= 0) { m[1] += c; s[1] += c * c; nn[1] += 1.0; }
+      if (i <= 0 && j >= 0) { m[2] += c; s[2] += c * c; nn[2] += 1.0; }
+      if (i >= 0 && j >= 0) { m[3] += c; s[3] += c * c; nn[3] += 1.0; } } }
+  float best = 1e9; vec3 col = vec3(0.0);
+  for (int q = 0; q < 4; q++) { vec3 mu = m[q] / nn[q]; vec3 v = abs(s[q] / nn[q] - mu * mu); float sg = v.r + v.g + v.b;
+    if (sg < best) { best = sg; col = mu; } }
+  gl_FragColor = vec4(col, 1.0);
+}`});
+const matDof = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, tD: {value: null}, uRes: {value: res}, uDir: {value: new THREE.Vector2(1, 0)},
+  uFoco: {value: 10}, uFuerza: {value: 0.6}, uNear: {value: 0.05}, uFar: {value: 500}}, vertexShader: VS, fragmentShader: `
+varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tD; uniform vec2 uRes; uniform vec2 uDir; uniform float uFoco; uniform float uFuerza; uniform float uNear; uniform float uFar;
+float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+float coc(vec2 u){ float z = lin(texture2D(tD, u).r); return clamp(abs(z - uFoco) / uFoco * 9.0 * uFuerza, 0.0, 1.0) * 14.0 * uFuerza * (uRes.y / 900.0); }
+void main(){
+  float r = coc(vUv);
+  if (r < 0.5) { gl_FragColor = texture2D(tC, vUv); return; }
+  vec3 acc = vec3(0.0); float w = 0.0;
+  for (int k = -8; k <= 8; k++) { float t = float(k) / 8.0; vec2 u = vUv + uDir * t * r / uRes;
+    float g = exp(-2.5 * t * t); acc += texture2D(tC, u).rgb * g; w += g; }
+  gl_FragColor = vec4(acc / w, 1.0);
+}`});
+const matFin = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}, uAzul: {value: 0.6}, uCal: {value: 0.75}, uPapel: {value: 0.35}}, vertexShader: VS, fragmentShader: `
+varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes; uniform float uAzul; uniform float uCal; uniform float uPapel;
+float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float r2(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), u.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), u.x), u.y); }
+vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+void main(){
+  vec3 c = srgb(clamp(texture2D(tC, vUv).rgb * 1.18, 0.0, 1.0));
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = clamp((c - 0.5) * 1.08 + 0.5, 0.0, 1.0);
+  float ws = pow(clamp(1.0 - l / 0.5, 0.0, 1.0), 1.1), wl = clamp((l - 0.42) / 0.45, 0.0, 1.0);
+  c = c * (1.0 - 0.7 * uAzul * ws) + vec3(0.26, 0.34, 0.50) * (0.7 * uAzul * ws) * (0.55 + l);         // sombras azul pizarra
+  c = c * (1.0 - 0.45 * uCal * wl) + vec3(0.86, 0.74, 0.54) * (0.45 * uCal * wl) * (0.7 + 0.4 * l);    // luces ocre
+  vec2 p = vUv * uRes; float g = (h(p) - 0.5) * 0.6 + (r2(p / 9.0) - 0.5) * 0.8;
+  c *= 1.0 + 0.09 * uPapel * g;                                                                        // grano de papel
+  vec2 q = vUv - 0.5; c *= 1.0 - 0.18 * dot(q, q);                                                     // viñeta suave
+  gl_FragColor = vec4(c, 1.0);
+}`});
+function pasada(mat, destino) { quad.material = mat; renderer.setRenderTarget(destino); renderer.render(escQ, cOrto); }
+function dibujar() {
+  renderer.setRenderTarget(rtEsc); renderer.render(scene, camera);
+  let fuente = rtEsc.texture;
+  if (P.kw > 0) { matKw.uniforms.tC.value = fuente; matKw.uniforms.uR.value = Math.min(8, P.kw * res.y / 1000); pasada(matKw, rtA); fuente = rtA.texture; }
+  if (P.dof > 0) {
+    const U = matDof.uniforms; U.tD.value = rtEsc.depthTexture; U.uFoco.value = camera.position.distanceTo(controls.target); U.uFuerza.value = P.dof;
+    U.uNear.value = camera.near; U.uFar.value = camera.far;
+    U.tC.value = fuente; U.uDir.value.set(1, 0); const d1 = fuente === rtA.texture ? rtB : rtA; pasada(matDof, d1);
+    U.tC.value = d1.texture; U.uDir.value.set(0, 1); const d2 = d1 === rtA ? rtB : rtA; pasada(matDof, d2); fuente = d2.texture;
+  }
+  Object.assign(matFin.uniforms, {}); matFin.uniforms.tC.value = fuente; matFin.uniforms.uAzul.value = P.azul; matFin.uniforms.uCal.value = P.cal; matFin.uniforms.uPapel.value = P.papel;
+  pasada(matFin, null);
+}
+
+// ======================================================================= relieve, sol, vista
+function aplicarRelieve() {
+  for (let k = 0; k < W * H; k++) pos[3 * k + 1] = yDe(Zm[k]);
+  geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
+  const yb = baseY();
+  for (const {g, puntos} of bordes) {
+    const p = g.attributes.position.array;
+    puntos.forEach((k, q) => { for (const [s, y] of [[0, pos[3 * k + 1]], [1, yb]]) { const o = (2 * q + s) * 3; p[o] = pos[3 * k]; p[o + 1] = y; p[o + 2] = pos[3 * k + 2]; } });
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+  }
+  base.position.y = yb; ponerSol();
+  $('v_ex').textContent = EX.toFixed(1).replace('.', ',') + '×'; $('r_ex').value = EX; sucio = true; cambio = true;
+}
+function ponerSol() {
+  const az = P.saz * RAD, el = Math.max(2, P.sel) * RAD, R = diag * 1.6, c = new THREE.Vector3(0, yDe((E.zmin + E.zmax) / 2), 0);
+  sol.target.position.copy(c); sol.position.set(c.x + Math.sin(az) * Math.cos(el) * R, c.y + Math.sin(el) * R, c.z - Math.cos(az) * Math.cos(el) * R);
+  const k = P.cal; sol.color.setRGB(1, 0.95 - 0.16 * k, 0.9 - 0.4 * k); sol.intensity = 4.6 + 1.0 * (1 - P.sel / 70);
+  sucio = true;
+}
+const centro = new THREE.Vector3();
+function vistaInicial() {
+  const az = (E.cam_azimut ?? 200) * RAD, el = (E.cam_elevacion ?? 34) * RAD, d = diag * 1.95;
+  centro.set(X(E.objetivo[0]), yDe(hM(E.objetivo[0], E.objetivo[1])) * 0.85, Zc(E.objetivo[1]));
+  camera.position.set(centro.x + Math.sin(az) * Math.cos(el) * d, centro.y + Math.sin(el) * d, centro.z - Math.cos(az) * Math.cos(el) * d);
+  controls.target.copy(centro); controls.update(); cambio = sucio = true;
+}
+function azimut() { const v = camera.position.clone().sub(controls.target); return (Math.atan2(v.x, -v.z) / RAD + 360) % 360; }
+
+// ======================================================================= nombres (ocultos si quedan detrás del relieve)
+const capaN = $('nombres');
+const ets = (E.etiquetas || []).map(e => {
+  const d = document.createElement('div'); d.className = 'et ' + e.c; const tx = document.createElement('div'); tx.className = 'tx';
+  if (e.c === 'pico') { tx.innerHTML = ''; tx.append(e.n); const sm = document.createElement('small'); sm.textContent = String(Math.round(e.z)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009') + ' m'; tx.append(sm); }
+  else tx.textContent = e.n;
+  if (e.c === 'pico') { const ln = document.createElement('div'); ln.className = 'ln'; const pt = document.createElement('div'); pt.className = 'pt'; d.append(tx, ln, pt); }
+  else if (e.c === 'pueblo') { const pt = document.createElement('div'); pt.className = 'pt'; d.append(pt, tx); }
+  else d.append(tx);
+  capaN.appendChild(d); return {e, d, tx, oculto: false};
+});
+const v3 = new THREE.Vector3();
+function visible(x, y, zm) {
+  const p = new THREE.Vector3(X(x), yDe(zm) + 0.02, Zc(y)), c = camera.position, N = 48;
+  for (let s = 1; s < N * 0.95; s++) { const f = s / N, qx = c.x + (p.x - c.x) * f, qy = c.y + (p.y - c.y) * f, qz = c.z + (p.z - c.z) * f, lx = qx + WK / 2, ly = qz + HK / 2;
+    if (lx < 0 || ly < 0 || lx > WK || ly > HK) continue; if (yDe(hM(lx, ly)) > qy + 0.01) return false; }
+  return true;
+}
+const solapa = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const RANGO = {pico: 0, pueblo: 1, montana: 2, rio: 3};
+let cambio = true, sucio = true;
+function posNombres() {
+  const w = cont.clientWidth, h = cont.clientHeight, puestos = [];
+  for (const t of [...ets].sort((a, b) => RANGO[a.e.c] - RANGO[b.e.c])) {
+    const e = t.e; if (!vis[e.c]) { t.d.style.display = 'none'; continue; }
+    const zm = e.c === 'pico' ? e.z : hM(e.x, e.y); v3.set(X(e.x), yDe(zm), Zc(e.y)).project(camera);
+    if (v3.z > 1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1 || !visible(e.x, e.y, zm)) { t.d.style.display = 'none'; continue; }
+    t.d.style.display = 'flex'; t.d.style.left = (v3.x + 1) / 2 * w + 'px'; t.d.style.top = (1 - v3.y) / 2 * h + 'px';
+    const r = t.tx.getBoundingClientRect(), q = {left: r.left - 3, right: r.right + 3, top: r.top - 3, bottom: r.bottom + 3};
+    if (puestos.some(p => solapa(p, q))) t.d.style.display = 'none'; else puestos.push(q);
+  }
+}
+
+// ======================================================================= mando
+const ajustes = [['r_ex', v => { EX = v; aplicarRelieve(); }, v => v.toFixed(1).replace('.', ',') + '×', 'v_ex'],
+  ['r_saz', v => { P.saz = v; ponerSol(); }, v => Math.round(v) + '°', 'v_saz'], ['r_sel', v => { P.sel = v; ponerSol(); }, v => Math.round(v) + '°', 'v_sel'],
+  ['r_cal', v => { P.cal = v; ponerSol(); }, v => v.toFixed(2), 'v_cal'], ['r_kw', v => { P.kw = v; }, v => v ? String(v) : 'sin efecto', 'v_kw'],
+  ['r_az', v => { P.azul = v; }, v => v.toFixed(2), 'v_az'], ['r_dof', v => { P.dof = v; }, v => v ? v.toFixed(2) : 'nítido', 'v_dof'], ['r_pap', v => { P.papel = v; }, v => v.toFixed(2), 'v_pap']];
+const ini = {r_ex: EX, r_saz: E.sol_azimut ?? 310, r_sel: E.sol_elevacion ?? 18, r_cal: E.calidez ?? 0.75, r_kw: E.pincelada ?? 4, r_az: E.sombra_azul ?? 0.6, r_dof: E.desenfoque ?? 0.6, r_pap: E.papel ?? 0.35};
+for (const [id, f, fmt, vid] of ajustes) {
+  const el = $(id); el.value = ini[id]; const go = () => { const v = parseFloat(el.value); $(vid).textContent = fmt(v); f(v); sucio = true; };
+  el.addEventListener('input', go); go();
+}
+for (const c of ['pueblo', 'pico', 'montana', 'rio']) {
+  if (!(E.etiquetas || []).some(e => e.c === c) && !(c === 'rio' && RIOS.length)) $('c_' + c).parentElement.style.opacity = 0.4;
+  $('c_' + c).addEventListener('change', ev => { vis[c] = ev.target.checked; if (c === 'rio') pintarTextura(); cambio = true; });
+}
+let vuelo = false;
+$('e_vuelo').addEventListener('change', ev => { vuelo = ev.target.checked; controls.autoRotate = vuelo; controls.autoRotateSpeed = 0.6; });
+$('b_ini').addEventListener('click', vistaInicial);
+function panel(ver) { $('mando').classList.toggle('oculto', !ver); $('abrir').style.display = ver ? 'none' : 'block'; }
+$('cerrar').addEventListener('click', ev => { ev.stopPropagation(); panel(false); });
+$('abrir').addEventListener('click', () => panel(true));
+$('mt').addEventListener('click', () => { $('mando').classList.toggle('cerrado'); $('mf').textContent = $('mando').classList.contains('cerrado') ? '▸' : '▾'; });
+window.addEventListener('keydown', ev => { if ((ev.key === 'h' || ev.key === 'H') && ev.target.tagName !== 'INPUT') panel($('mando').classList.contains('oculto')); });
+controls.addEventListener('change', () => { cambio = true; sucio = true; });
+
+// ======================================================================= JPG de la vista (2,5× la pantalla, con título, nombres y créditos)
+function guardar() {
+  const w = cont.clientWidth, h = cont.clientHeight, k = 2.5, pr0 = renderer.getPixelRatio();
+  renderer.setPixelRatio(k); tamano(); dibujar();
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d');
+  g.drawImage(renderer.domElement, 0, 0, c.width, c.height);
+  renderer.setPixelRatio(pr0); tamano(); sucio = true;
+  const texto = (el, alin) => { if (!el.textContent || el.offsetParent === null) return; const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    g.font = `${cs.fontStyle} ${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px ${cs.fontFamily}`; g.fillStyle = cs.color; g.textAlign = alin;
+    g.fillText(el.textContent, (alin === 'right' ? r.right : r.left) * k, (r.top + r.height * 0.8) * k); };
+  for (const id of ['tit', 'sub', 'pie']) texto($(id), 'left'); texto($('autor'), 'right');
+  for (const t of ets) {
+    if (t.d.style.display === 'none') continue;
+    const r = t.tx.getBoundingClientRect(), cs = getComputedStyle(t.tx), fs = parseFloat(cs.fontSize) * k;
+    g.save(); g.shadowColor = 'rgba(20,24,40,0.85)'; g.shadowBlur = 5 * k; g.fillStyle = cs.color; g.textAlign = 'center';
+    g.font = `${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+    const cx = (r.left + r.width / 2) * k;
+    if (t.e.c === 'pico') { const ln = t.d.querySelector('.ln').getBoundingClientRect(), pt = t.d.querySelector('.pt').getBoundingClientRect();
+      g.fillText(t.e.n, cx, r.top * k + fs); g.font = `400 ${fs * 0.85}px ${cs.fontFamily}`; g.fillText(t.tx.querySelector('small').textContent, cx, r.top * k + fs * 2.05);
+      g.fillRect((ln.left + ln.width / 2) * k - 0.75 * k, ln.top * k, 1.5 * k, ln.height * k);
+      g.beginPath(); g.arc((pt.left + pt.width / 2) * k, (pt.top + pt.height / 2) * k, 3.5 * k, 0, 2 * PI); g.fill(); }
+    else { g.textAlign = 'left'; g.fillText(t.tx.textContent.toUpperCase && cs.textTransform === 'uppercase' ? t.tx.textContent.toUpperCase() : t.tx.textContent, r.left * k, (r.top + r.height * 0.8) * k);
+      if (t.e.c === 'pueblo') { const pt = t.d.querySelector('.pt').getBoundingClientRect(); g.beginPath(); g.arc((pt.left + pt.width / 2) * k, (pt.top + pt.height / 2) * k, 3 * k, 0, 2 * PI); g.fill(); } }
+    g.restore();
+  }
+  c.toBlob(b => { const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u;
+    a.download = ((E.titulo || 'gouache') + '_3d').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_') + '.jpg';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 8000); }, 'image/jpeg', 0.93);
+}
+$('b_jpg').addEventListener('click', guardar);
+
+// ======================================================================= bucle (solo redibuja si algo cambió: el Kuwahara es costoso)
+function tamano() {
+  const w = cont.clientWidth, h = cont.clientHeight, pr = renderer.getPixelRatio(); renderer.setSize(w, h, false);
+  const W2 = Math.round(w * pr), H2 = Math.round(h * pr); res.set(W2, H2);
+  rtEsc.setSize(W2, H2); rtA.setSize(W2, H2); rtB.setSize(W2, H2); camera.aspect = w / h; camera.updateProjectionMatrix(); sucio = cambio = true;
+}
+window.addEventListener('resize', tamano);
+function bucle() {
+  requestAnimationFrame(bucle);
+  controls.update();
+  if (sucio) { dibujar(); sucio = false; }
+  if (cambio) { posNombres(); cambio = false; }
+}
+img.onload = pintarTextura; img.src = 'data:image/jpeg;base64,' + E.textura;
+aplicarRelieve(); tamano(); vistaInicial(); bucle();
+window.gouache3d = {guardar, vistaInicial, renderer, camera, controls, P, dibujar};
+})();
+</script>
+</body>
+</html>
