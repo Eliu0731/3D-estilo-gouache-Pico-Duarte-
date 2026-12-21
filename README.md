@@ -24,7 +24,9 @@ Pestaña **«3D interactivo»** del panel (o `interactivo.generar_html("Pico Dua
 pinceladas (filtro Kuwahara), desenfoque tipo maqueta según la profundidad (el foco sigue al centro de la vista), sombras azul pizarra, luces ocre y grano de papel.
 El cuadro **Ajustes** del visor cambia la exageración, el sol (azimut, altura, calidez), la pincelada, las sombras, el desenfoque y el papel; enciende o apaga
 pueblos, picos, montañas y ríos; gira solo; vuelve a la vista inicial y **guarda un JPG** (2,5× la pantalla, con título, nombres y créditos).
-No necesita Blender ni GPU. Tamaño del bloque y «Detalle 3D» (640, 1024 o 1600 puntos por lado) en el panel.
+**Luz horneada** (casilla, activada por defecto): Blender (Cycles) calcula una sola vez la oclusión ambiental del relieve —cuánta luz de cielo llega a cada punto— y se pega a la textura,
+así valles y quebradas salen en sombra suave y algo azulada, como en el render, sin perder fluidez al girar (añade ~1 min; con GPU, segundos). Sin la casilla no hace falta Blender.
+Tamaño del bloque y «Detalle 3D» (640, 1024 o 1600 puntos por lado) en el panel.
 
 ## Panel (Colab)
 
@@ -48,14 +50,14 @@ Línea de comandos: `python gouache.py "Pico Duarte" --picos 4 --calidad media -
 
 - `gouache.py`: datos, cámara, sombreador base, rótulos, composición.
 - `render_gouache.py`: escena de Blender (malla, luz, cámara, Kuwahara).
-- `interactivo.py`, `visor_gouache.html` y `visor3d_three.js` (three.js r160, MIT): el 3D interactivo.
+- `interactivo.py`, `hornear_bl.py` (horneado de la luz de cielo), `visor_gouache.html` y `visor3d_three.js` (three.js r160, MIT): el 3D interactivo.
 - `panel_gouache.py` y `gouache_pico_duarte_colab.ipynb`: panel de Colab.
 - `gem15.py`: acceso al GEM-15 (COG en Google Cloud; en Colab lee por rangos, si falla baja la celda de ~200 MB).
 - `capas_geo.py`: GeoNames (pueblos, picos, montañas) y OpenStreetMap (ríos).
 
 ## Límites conocidos
 
-- El GEM-15 es un DTM a 15 m: suaviza un poco las cumbres (Pico Duarte sale con ~3 094 m).
+- El GEM-15 es un DTM a 15 m: suaviza un poco las cumbres (Pico Duarte sale con ~3 094 m). Sus pequeños huecos sin dato se rellenan desde los bordes.
 - Render por CPU: 1–2 min en borrador; con GPU T4 en Colab es mucho más rápido. La malla adaptativa necesita más memoria.
 - Los ríos vienen de Overpass (OpenStreetMap); si el servicio no responde, el mapa sale sin ríos.
 

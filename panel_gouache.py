@@ -183,6 +183,7 @@ def mostrar(carpeta="salidas_gouache"):
     # ---- 3D interactivo (HTML que se gira con el ratón, como zona3D): usa la zona, el estilo, las capas y los créditos de las otras pestañas
     sl_aw = sl("Ancho del bloque (km)", 16.0, 4.0, 40.0, 1.0, ".0f"); sl_ah = sl("Alto del bloque (km)", 12.0, 4.0, 40.0, 1.0, ".0f")
     dd_det = W.Dropdown(options=[("640 (ligero)", 640), ("1024 (normal)", 1024), ("1600 (detalle)", 1600)], value=1024, description="Detalle 3D", layout=L(), style=e2)
+    cb_horno = W.Checkbox(value=True, description="Luz horneada con Blender (oclusión ambiental, +1 min)", indent=False)
     b3 = W.Button(description="Generar 3D interactivo", button_style="primary", icon="cube", layout=W.Layout(width="240px"))
     barra3 = W.FloatProgress(value=0, min=0, max=1, description="Progreso", layout=L(520), style=e2); etq3 = nota("En espera"); out3 = W.Output()
     def prog3(f, t=""): barra3.value = max(0, min(1, f)); etq3.value = f"<span style='font:12px sans-serif'><b>{int(barra3.value * 100)} %</b> · {t}</span>"
@@ -191,6 +192,8 @@ def mostrar(carpeta="salidas_gouache"):
         with out3:
             clear_output(wait=True)
             try:
+                if cb_horno.value and estado["blender"] is None and not os.environ.get("BLENDER") and not gq.shutil.which("blender"):
+                    prog3(0.01, "Instalando Blender (solo la primera vez)…"); estado["blender"] = gq.instalar_blender()
                 pers = dd_zona.value not in gq.ZONAS; zona = dd_zona.value if not pers else "Personalizada"
                 if pers: gq.ZONAS["Personalizada"] = (t_lat.value, t_lon.value, cb_cumbre.value, sl_az.value, sl_el.value, sl_di.value, "República Dominicana")
                 sal = os.path.join(carpeta, f"gouache3d_{zona.split(' (')[0].replace(' ', '_')}.html")
@@ -199,7 +202,8 @@ def mostrar(carpeta="salidas_gouache"):
                                              calidez=sl_cal.value, pincelada=min(8, round(sl_kw.value / 2)), sombra_azul=sl_az2.value, desenfoque=sl_dof.value,
                                              papel=sl_pap.value, titulo=t_tit.value or None, subtitulo=t_sub.value or None, creditos={k: w.value for k, w in cw.items()},
                                              pueblos=n_pu.value if cb_pu.value else 0, picos=n_pi.value if cb_pi.value else 0, montanas=3 if cb_mo.value else 0,
-                                             rios=cb_ri.value, progreso=prog3)
+                                             rios=cb_ri.value, progreso=prog3, hornear=cb_horno.value, blender=estado["blender"],
+                                             gpu=cb_gpu.value and bool(gpu))
                 barra3.bar_style = "success"; _ver(r, carpeta)
                 b_dl = W.Button(description="Descargar el visor (HTML)", icon="download", layout=W.Layout(width="260px"))
                 def bajar(_):
@@ -212,8 +216,9 @@ def mostrar(carpeta="salidas_gouache"):
             finally: b3.disabled = False
     b3.on_click(generar3)
     t5 = W.VBox([nota("Bloque 3D que se gira con el ratón, con los efectos gouache en tiempo real (pinceladas, desenfoque tipo maqueta, sombras azul pizarra). "
-                      "Usa la zona de «Generar» y los ajustes de «Estilo», «Capas» y «Título y créditos». No necesita Blender ni GPU."),
-                 sl_aw, sl_ah, dd_det, b3, barra3, etq3, out3])
+                      "Usa la zona de «Imagen (Blender)» y los ajustes de «Estilo», «Capas» y «Título y créditos». Con la luz horneada, Blender calcula una vez la luz de cielo "
+                      "(valles y quebradas en sombra suave) y el visor la lleva pegada a la textura; el giro sigue siendo fluido."),
+                 sl_aw, sl_ah, dd_det, cb_horno, b3, barra3, etq3, out3])
     tab = W.Tab(children=[t1, t5, t2, t3, t4])
     for i, n in enumerate(["Imagen (Blender)", "3D interactivo", "Estilo", "Capas", "Título y créditos"]): tab.set_title(i, n)
     display(tab); return tab

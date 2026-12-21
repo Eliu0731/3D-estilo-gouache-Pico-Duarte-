@@ -18,10 +18,40 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 def _b64(b): return base64.b64encode(b).decode("ascii")
 
 
+def hornear_ao(z, cs, exageracion, blender=None, gpu=False, carpeta="trabajo_gouache/horneado", lado_max=1400, muestras=32):
+    """Oclusión ambiental (0 = cerrado, 1 = cielo libre) calculada por Cycles sobre el relieve; mismo tamaño que z."""
+    import cv2, subprocess
+    os.makedirs(carpeta, exist_ok=True); k = max(1.0, max(z.shape) / lado_max)
+    zb = cv2.resize(z, (int(round(z.shape[1] / k)), int(round(z.shape[0] / k))), interpolation=cv2.INTER_AREA) if k > 1 else z
+    np.save(os.path.join(carpeta, "dem.npy"), zb.astype(np.float32)); sal = os.path.join(carpeta, "ao.npy")
+    par = dict(dem=os.path.join(carpeta, "dem.npy"), cs=cs * k, exageracion=exageracion, ancho=zb.shape[1], alto=zb.shape[0], muestras=muestras, gpu=gpu,
+               distancia_km=0.8, salida=sal)
+    pj = os.path.join(carpeta, "params.json"); json.dump(par, open(pj, "w"))
+    if os.path.exists(sal): os.remove(sal)
+    r = subprocess.run([gq._blender(blender), "-b", "--python", os.path.join(AQUI, "hornear_bl.py"), "--", pj], capture_output=True, text=True)
+    if r.returncode or not os.path.exists(sal): print(r.stdout[-1500:], r.stderr[-1500:]); raise SystemExit("falló el horneado en Blender")
+    ao = np.load(sal).astype(np.float32)
+    return cv2.resize(ao, (z.shape[1], z.shape[0]), interpolation=cv2.INTER_CUBIC)
+
+
+def _con_ao(tex, z, cs, ex, blender, gpu, carpeta, fuerza=0.6):
+    """Pega la oclusión ambiental a la textura: oscurece valles y quebradas y los tiñe de azul pizarra (como la luz de cielo en el gouache)."""
+    import cv2
+    ao = hornear_ao(z, cs, ex, blender, gpu, carpeta)
+    ao = cv2.resize(ao, (tex.shape[1], tex.shape[0]), interpolation=cv2.INTER_CUBIC)
+    ao = np.clip(cv2.GaussianBlur(ao, (0, 0), 1.0), 0.35, 1.0)                         # sin manchas negras en gargantas cerradas
+    m = 1 - fuerza * (1 - ao) ** 1.2; t = tex.astype(np.float32) / 255
+    pizarra = np.array([0.36, 0.42, 0.56], np.float32)                                   # lo que no ve el cielo se enfría un poco
+    t = t * m[..., None] * (1 - 0.15 * (1 - m[..., None])) + pizarra * 0.15 * (1 - m[..., None]) * m[..., None]
+    return (np.clip(t, 0, 1) * 255).astype(np.uint8)
+
+
 def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=16.0, alto_km=12.0, detalle=1024, exageracion=1.5, paleta=gq.PALETAS[0],
                  azimut=None, elevacion=None, sol_azimut=None, sol_elevacion=18, calidez=0.75, pincelada=4, sombra_azul=0.6, desenfoque=0.6, papel=0.35,
-                 titulo=None, subtitulo=None, creditos=None, pueblos=0, picos=0, montanas=0, rios=False, datos="datos_gouache", progreso=None):
-    """Escribe el HTML interactivo y devuelve su ruta. ancho_km × alto_km: tamaño del bloque, centrado en la zona. detalle: puntos por lado de la malla."""
+                 titulo=None, subtitulo=None, creditos=None, pueblos=0, picos=0, montanas=0, rios=False, datos="datos_gouache", progreso=None,
+                 hornear=True, blender=None, gpu=False, trabajo="trabajo_gouache", ao_fuerza=0.7):
+    """Escribe el HTML interactivo y devuelve su ruta. ancho_km × alto_km: tamaño del bloque, centrado en la zona. detalle: puntos por lado de la malla.
+    hornear=True: Blender (Cycles) calcula la oclusión ambiental del relieve y se pega a la textura (valles y quebradas en sombra suave azulada)."""
     import cv2
     P = progreso or (lambda f, t="": None); os.makedirs(datos, exist_ok=True)
     zz = gq.ZONAS.get(zona, (lat, lon, True, 200, 34, 10.0, "República Dominicana"))
@@ -38,6 +68,10 @@ def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=1
     f = 2 if max(z.shape) * 2 <= 4096 else 1
     zt = cv2.resize(z, (z.shape[1] * f, z.shape[0] * f), interpolation=cv2.INTER_CUBIC) if f > 1 else z
     tex = gq.textura(zt, cs / f, paleta, exageracion)
+    if hornear:
+        P(0.4, "Blender: horneando la luz de cielo (oclusión ambiental)…")
+        try: tex = _con_ao(tex, z, cs, exageracion, blender, gpu, os.path.join(trabajo, "horneado"), ao_fuerza)
+        except SystemExit as e: print("  (sin horneado:", e, ")")
     b = io.BytesIO(); Image.fromarray(tex).save(b, "JPEG", quality=88); tex_b64 = _b64(b.getvalue())
     # malla: como mucho `detalle` puntos por lado
     k = max(1.0, max(z.shape) / detalle); wv, hv = int(round(z.shape[1] / k)), int(round(z.shape[0] / k))
@@ -62,7 +96,7 @@ def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=1
                textura=tex_b64, exageracion=float(exageracion), etiquetas=et, rios=rios_esc, objetivo=list(km(ox, oy)),
                cam_azimut=az, cam_elevacion=zz[4] if elevacion is None else elevacion, sol_azimut=(az + 110) % 360 if sol_azimut is None else sol_azimut,
                sol_elevacion=sol_elevacion, calidez=calidez, pincelada=pincelada, sombra_azul=sombra_azul, desenfoque=desenfoque, papel=papel,
-               titulo=(titulo or (zona.split(" (")[0] if zona in gq.ZONAS else "Cordillera Central")), subtitulo=subtitulo if subtitulo is not None else zz[6],
+               horneado=bool(hornear), titulo=(titulo or (zona.split(" (")[0] if zona in gq.ZONAS else "Cordillera Central")), subtitulo=subtitulo if subtitulo is not None else zz[6],
                pie=pie, autor=c["elaboracion"].strip())
     P(0.8, "Armando el HTML…")
     plantilla = open(os.path.join(AQUI, "visor_gouache.html"), encoding="utf-8").read()

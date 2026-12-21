@@ -76,9 +76,10 @@ def leer_dem(x0, y0, x1, y1, cs, carpeta):
             with rasterio.open(gem15.descargar(u, os.path.join(carpeta, "gem15"))) as s: pegar(s)
         m = np.isnan(z) & ~np.isnan(tmp); z[m] = tmp[m]
     if np.isnan(z).all(): raise SystemExit("GEM-15 no tiene datos para esta zona.")
-    if np.isnan(z).any():                                   # mar o huecos: rellena con el vecino más cercano y baja a 0
+    if np.isnan(z).any():                                   # huecos del DTM: se rellenan desde los bordes (no con 0 m, que abriría pozos falsos)
         import cv2
-        mk = np.isnan(z).astype(np.uint8); z = cv2.inpaint(np.nan_to_num(z, nan=0).astype(np.float32), mk, 5, cv2.INPAINT_NS); z[mk > 0] = np.minimum(z[mk > 0], 0)
+        mk = np.isnan(z).astype(np.uint8); z0 = np.nan_to_num(z, nan=float(np.nanmean(z))).astype(np.float32)
+        z = cv2.inpaint(z0, mk, 7, cv2.INPAINT_TELEA)
     os.makedirs(carpeta, exist_ok=True); np.save(cache, z); return z
 
 
