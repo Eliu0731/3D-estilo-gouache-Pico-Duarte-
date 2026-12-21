@@ -97,6 +97,15 @@ def cumbre(lon, lat, carpeta, radio=700.0):
     return x - radio + (j + .5) * cs, y + radio - (i + .5) * cs, float(z[i, j])
 
 
+def clases_cobertura(x0, y1, ancho, alto, cs, datos):
+    """Clases de ESA WorldCover en la rejilla de la textura; None si no se pueden leer (se usa el color por altura y pendiente)."""
+    try:
+        import worldcover
+        return worldcover.clases(x0, y1, ancho, alto, cs, datos)
+    except Exception as e:
+        print("  (WorldCover no disponible, color por altura y pendiente:", repr(e)[:90], ")"); return None
+
+
 # ------------------------------------------------------------------ cámara
 def camara(T, az, elev, dist):
     """Cámara que mira al punto T=(x, y, z) en km desde el azimut `az` (de dónde mira, 0 = norte), `elev` grados sobre el horizonte, a `dist` km."""
@@ -190,8 +199,10 @@ def _ruido(h, w, escala_px, semilla):
     return out / 1.9
 
 
-def textura(z, cs, paleta, ex=1.0):
-    """Color (uint8 RGB) a partir de la altura (m) y la pendiente: el «sombreador base»."""
+def textura(z, cs, paleta, ex=1.0, clases=None):
+    """Color (uint8 RGB) a partir de la altura (m) y la pendiente: el «sombreador base».
+    clases (misma forma que z, ESA WorldCover): si se da, el color sale de la cobertura real (bosque, pinar, pasto, cultivo, suelo…) y la altura/pendiente lo matizan."""
+    if clases is not None and not paleta.startswith("alpina"): return _textura_cobertura(z, cs, paleta, ex, clases)
     import cv2
     gy, gx = np.gradient(z, cs); pend = np.degrees(np.arctan(np.hypot(gx, gy)))
     lap = cv2.Laplacian(cv2.GaussianBlur(z, (0, 0), 2.0), cv2.CV_32F) / cs ** 2; conv = np.clip(-lap * 40, -1, 1)   # >0 crestas, <0 vaguadas
@@ -218,6 +229,33 @@ def textura(z, cs, paleta, ex=1.0):
         luz = np.clip(0.5 + 0.5 * (gx * -0.5 + gy * 0.5) / (np.hypot(gx, gy) + 1e-3), 0, 1) * sm(pend, 10, 30)   # laderas soleadas más doradas
         col = col * (1 - 0.36 * luz[..., None]) + C((212, 178, 116)) * 0.36 * luz[..., None]
     col *= (1 + 0.12 * conv + 0.07 * n2 + 0.08 * n3)[..., None]                                     # crestas más claras, vaguadas más oscuras, grano de pincel
+    return (np.clip(col, 0, 1) * 255).astype(np.uint8)
+
+
+def _textura_cobertura(z, cs, paleta, ex, clases):
+    import cv2
+    gy, gx = np.gradient(z, cs); pend = np.degrees(np.arctan(np.hypot(gx, gy)))
+    lap = cv2.Laplacian(cv2.GaussianBlur(z, (0, 0), 2.0), cv2.CV_32F) / cs ** 2; conv = np.clip(-lap * 40, -1, 1)
+    n1 = _ruido(*z.shape, 30, 1); n2 = _ruido(*z.shape, 6, 2)
+    sm = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+    C = lambda rgb: np.array(rgb, np.float32) / 255; seca = paleta.startswith("seca")
+    # árboles: latifoliado abajo, pinar arriba (en la Cordillera Central el pinar domina sobre ~1 900 m)
+    w_pin = sm(z + 120 * n1, 1700, 2100)[..., None]
+    arbol = C((92, 120, 64) if not seca else (124, 120, 72)) * (1 - w_pin) + C((106, 116, 70) if not seca else (132, 124, 76)) * w_pin
+    colores = {20: C((148, 142, 88)), 30: C((190, 172, 112) if not seca else (206, 184, 124)), 40: C((184, 176, 102)), 50: C((172, 156, 138)),
+               60: C((178, 152, 114)), 80: C((108, 140, 162)), 90: C((120, 142, 100)), 95: C((70, 104, 64)), 100: C((150, 150, 110))}
+    sig = max(0.8, 12.0 / cs)                                                      # bordes de clase suaves (~6 m): sin escalones de píxel
+    col = np.zeros(z.shape + (3,), np.float32); peso = np.zeros(z.shape, np.float32)
+    for k in [10] + list(colores):
+        m = (clases == k).astype(np.float32)
+        if not m.any(): continue
+        w = cv2.GaussianBlur(m, (0, 0), sig)
+        c = arbol if k == 10 else colores[k]
+        col += (c * w[..., None]) if k == 10 else w[..., None] * c; peso += w
+    sin = peso < 1e-3; col[sin] = arbol[sin] if arbol.ndim == 3 else arbol; peso[sin] = 1
+    col /= peso[..., None]
+    w_r = 0.7 * sm(pend * ex ** 0.5 + 4 * n2, 46, 58); col = col * (1 - w_r[..., None]) + C((172, 144, 108)) * w_r[..., None]   # roca en lo más empinado
+    col *= (1 + 0.10 * conv + 0.07 * n2 + 0.07 * n1)[..., None]
     return (np.clip(col, 0, 1) * 255).astype(np.uint8)
 
 
@@ -263,6 +301,7 @@ def dibujar_capas(img, capas, info, tam=None):
     def rotulo(p3, txt, t, negrita, alto_linea):
         (p,), (pr,) = proyectar(p3[None], M, info["focal"], A, B, info["shift"])
         if pr <= 0 or not en_cuadro(p) or not _visible(p3, C, zkm, x0k, y1k, csk): return
+        if p[0] < 0.5 * A and p[1] - alto_linea * s - 3 * t * s < 0.24 * B: return            # no tapar el título (arriba a la izquierda)
         r = 4 * s; top = p[1] - alto_linea * s
         d.line([(p[0], p[1]), (p[0], top)], fill=(255, 255, 255, 220), width=max(1, int(1.6 * s)))
         d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=(255, 255, 255, 255), outline=(30, 35, 50, 255))
@@ -355,7 +394,7 @@ def armar_pie(c, fuentes_capas=()):
 
 # ------------------------------------------------------------------ principal
 def preparar(zona="Pico Duarte", lat=None, lon=None, azimut=None, elevacion=None, distancia=None, focal=50.0, exageracion=1.3, paleta=PALETAS[0],
-             ancho=1920, alto=1080, trabajo="trabajo_gouache", datos="datos_gouache", progreso=None, encuadre=-0.08):
+             ancho=1920, alto=1080, trabajo="trabajo_gouache", datos="datos_gouache", progreso=None, encuadre=-0.08, cobertura=True):
     P = progreso or (lambda f, t="": None); os.makedirs(trabajo, exist_ok=True); os.makedirs(datos, exist_ok=True)
     zz = ZONAS.get(zona, (lat, lon, True, 205, 34, 11.0, "República Dominicana"))
     la, lo = (lat, lon) if lat is not None and lon is not None else zz[:2]
@@ -378,7 +417,8 @@ def preparar(zona="Pico Duarte", lat=None, lon=None, azimut=None, elevacion=None
     import cv2
     f = 2 if max(z.shape) * 2 <= 8192 else 1
     zt = cv2.resize(z, (z.shape[1] * f, z.shape[0] * f), interpolation=cv2.INTER_CUBIC) if f > 1 else z
-    cv2.imwrite(os.path.join(carp, "textura.png"), cv2.cvtColor(textura(zt, cs / f, paleta, exageracion), cv2.COLOR_RGB2BGR))
+    cl = clases_cobertura(x0, y1, zt.shape[1], zt.shape[0], cs / f, datos) if cobertura else None
+    cv2.imwrite(os.path.join(carp, "textura.png"), cv2.cvtColor(textura(zt, cs / f, paleta, exageracion, cl), cv2.COLOR_RGB2BGR))
     np.save(os.path.join(carp, "dem.npy"), z)
     return dict(encuadre=encuadre, carpeta=carp, z=z, cs=cs, x0=x0, y0=y0, x1=x1, y1=y1, origen=(ox, oy), h0=h0, C=C, M=M, T=T, az=az, el=el, dist=dist,
                 subtitulo=zz[6], zona=zona)
@@ -418,13 +458,13 @@ def generar(zona="Pico Duarte", salida=None, lat=None, lon=None, calidad="borrad
             distancia=None, focal=50.0, exageracion=1.5, paleta=PALETAS[0], malla="fija", sol_azimut=None, sol_elevacion=18, calidez=0.75, kuwahara=8,
             sombra_azul=0.6, desenfoque=0.6, bruma=0.0, papel=0.35, titulo=None, subtitulo=None, estilo_titulo="arriba a la izquierda", creditos=None,
             pueblos=0, picos=0, montanas=0, rios=False, tam_rotulos=None, gpu=False, blender=None, trabajo="trabajo_gouache",
-            datos="datos_gouache", progreso=None, encuadre=-0.08):
+            datos="datos_gouache", progreso=None, encuadre=-0.08, cobertura=True):
     """Genera la imagen (JPG) y devuelve su ruta.
     desenfoque 0–1 (0 = todo nítido, 1 = maqueta muy marcada); kuwahara 0–14 (tamaño de pincelada; 0 = sin gouache); sombra_azul 0–1; calidez 0–1."""
     P = progreso or (lambda f, t="": None); W0, H0, muestras = CALIDAD[calidad] if isinstance(calidad, str) else calidad
     rel = FORMATOS.get(formato, 16 / 9)
     ancho, alto = (W0, int(round(W0 / rel / 2)) * 2) if rel >= 1 else (int(round(H0 * rel / 2)) * 2, H0)
-    info = preparar(zona, lat, lon, azimut, elevacion, distancia, focal, exageracion, paleta, ancho, alto, trabajo, datos, P, encuadre)
+    info = preparar(zona, lat, lon, azimut, elevacion, distancia, focal, exageracion, paleta, ancho, alto, trabajo, datos, P, encuadre, cobertura)
     sol_az = sol_azimut if sol_azimut is not None else (info["az"] + 110) % 360        # luz rasante desde un lado de la vista
     s = max(1, ancho // 1920); kw = int(round(kuwahara * ancho / 1920))
     cap, fuentes_capas = reunir_capas(info["x0"], info["y0"], info["x1"], info["y1"], datos, pueblos, picos, montanas, rios, info["z"], info["cs"]) \
@@ -433,7 +473,7 @@ def generar(zona="Pico Duarte", salida=None, lat=None, lon=None, calidad="borrad
     dib = dict(C=info["C"], M=info["M"], zkm=zkm, x0k=(info["x0"] - info["origen"][0]) / 1000, y1k=(info["y1"] - info["origen"][1]) / 1000, csk=info["cs"] / 1000,
                origen=info["origen"], focal=focal, shift=info["encuadre"])
     nombre = (titulo or (info["zona"].split(" (")[0] if zona in ZONAS else "Cordillera Central")).upper()
-    sub = subtitulo if subtitulo is not None else info["subtitulo"]; pie = armar_pie(creditos, fuentes_capas)
+    sub = subtitulo if subtitulo is not None else info["subtitulo"]; pie = armar_pie(creditos, (["ESA WorldCover"] if cobertura else []) + fuentes_capas)
     base = salida or os.path.join("salidas_gouache", f"gouache_{os.path.basename(info['carpeta'])}.jpg"); os.makedirs(os.path.dirname(os.path.abspath(base)), exist_ok=True)
     if malla == "adaptativa":
         P(0.2, "Resolución: malla adaptativa (más fina cerca de la cámara)…")

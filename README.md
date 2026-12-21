@@ -12,7 +12,7 @@ hecho con el **DTM GEM-15 de Google (15 m)** y **Blender (Cycles)**. Todo corre 
 | 01 Datos | Lee del GEM-15 solo el área que ve la cámara (se calcula a partir de la posición de la cámara). |
 | 02 Malla | Las alturas se vuelven picos (escena en km, exageración vertical opcional). |
 | 03 Resolución | Malla **fija** o **adaptativa** (Cycles: más fina en las laderas cercanas a la cámara). |
-| 04 Sombreador base | La altura y la pendiente deciden el color, en tonos cálidos y terrosos: bosque latifoliado, pinar, sabanas de altura, pasto en los valles, laderas soleadas doradas y roca en las laderas fuertes (o nieve en la paleta «alpina»). |
+| 04 Sombreador base | La **cobertura real (ESA WorldCover 10 m)** decide el color —bosque latifoliado abajo y pinar arriba, pastizales de altura, cultivos, suelo desnudo— y la altura y la pendiente lo matizan (sin WorldCover, en tonos cálidos y terrosos: bosque latifoliado, pinar, sabanas de altura, pasto en los valles, laderas soleadas doradas y roca en las laderas fuertes; o nieve en la paleta «alpina»). |
 | 05 Sol | Sol bajo y cálido (sombras largas) y cielo azul pizarra que rellena las sombras. |
 | 06 Gouache | Filtro Kuwahara anisotrópico en el compositor de Blender (pinceladas que siguen las formas) + gradación: sombras azul pizarra, luces ocre, grano de papel. |
 | 07 Cámara | Perspectiva con poca profundidad de campo: la apertura se calcula con la distancia real al relieve para que la montaña parezca una maqueta. |
@@ -21,7 +21,7 @@ hecho con el **DTM GEM-15 de Google (15 m)** y **Blender (Cycles)**. Todo corre 
 
 Pestaña **«3D interactivo»** del panel (o `interactivo.generar_html("Pico Duarte", picos=6)`): un **HTML autónomo** con el bloque 3D que se gira con el ratón
 (arrastrar gira, rueda acerca, clic derecho mueve) y abre sin internet. Los efectos gouache se calculan en el navegador en tiempo real (three.js):
-pinceladas (filtro Kuwahara), desenfoque tipo maqueta según la profundidad (el foco sigue al centro de la vista), sombras azul pizarra, luces ocre y grano de papel.
+pinceladas (filtro Kuwahara **anisotrópico**: se alargan siguiendo las formas y son más grandes cerca de la cámara), desenfoque tipo maqueta según la profundidad (el foco sigue al centro de la vista), sombras suaves azul pizarra, luces ocre, grano de papel y **cielo con bruma** que aparece al bajar la cámara (las montañas lejanas se aclaran y azulan).
 El cuadro **Ajustes** del visor cambia la exageración, el sol (azimut, altura, calidez), la pincelada, las sombras, el desenfoque y el papel; enciende o apaga
 pueblos, picos, montañas y ríos; gira solo; vuelve a la vista inicial y **guarda un JPG** (2,5× la pantalla, con título, nombres y créditos).
 **Luz horneada** (casilla, activada por defecto): Blender (Cycles) calcula una sola vez la oclusión ambiental del relieve —cuánta luz de cielo llega a cada punto— y se pega a la textura,
@@ -52,6 +52,7 @@ Línea de comandos: `python gouache.py "Pico Duarte" --picos 4 --calidad media -
 - `render_gouache.py`: escena de Blender (malla, luz, cámara, Kuwahara).
 - `interactivo.py`, `hornear_bl.py` (horneado de la luz de cielo), `visor_gouache.html` y `visor3d_three.js` (three.js r160, MIT): el 3D interactivo.
 - `panel_gouache.py` y `gouache_pico_duarte_colab.ipynb`: panel de Colab.
+- `worldcover.py`: cobertura ESA WorldCover (una tesela de ~50 MB cubre la Cordillera Central).
 - `gem15.py`: acceso al GEM-15 (COG en Google Cloud; en Colab lee por rangos, si falla baja la celda de ~200 MB).
 - `capas_geo.py`: GeoNames (pueblos, picos, montañas) y OpenStreetMap (ríos).
 
@@ -61,4 +62,4 @@ Línea de comandos: `python gouache.py "Pico Duarte" --picos 4 --calidad media -
 - Render por CPU: 1–2 min en borrador; con GPU T4 en Colab es mucho más rápido. La malla adaptativa necesita más memoria.
 - Los ríos vienen de Overpass (OpenStreetMap); si el servicio no responde, el mapa sale sin ríos.
 
-Datos: GEM-15 DTM © Google (CC BY 4.0) · GeoNames (CC BY 4.0) · © colaboradores de OpenStreetMap (ODbL).
+Datos: GEM-15 DTM © Google (CC BY 4.0) · ESA WorldCover 2021 (CC BY 4.0) · GeoNames (CC BY 4.0) · © colaboradores de OpenStreetMap (ODbL).

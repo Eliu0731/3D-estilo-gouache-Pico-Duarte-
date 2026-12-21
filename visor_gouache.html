@@ -44,7 +44,7 @@ html,body{margin:0;height:100%;background:#e9e1d0;overflow:hidden;font-family:'F
 #mando .sec{margin-top:10px;padding-top:8px;border-top:1px solid #4a4438;font-weight:500;color:#d9c9a8;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 #mando .val{color:#fff;font-variant-numeric:tabular-nums}
 #abrir{position:absolute;right:2.6vmin;top:3vmin;display:none;padding:6px 12px;border-radius:16px;border:1px solid #5a5246;background:rgba(30,28,24,.86);color:#e8e2d6;font:inherit;font-size:13px;cursor:pointer}
-#ayuda{position:absolute;left:50%;bottom:1.1vmin;transform:translateX(-50%);font-size:12px;color:#8a8170;pointer-events:none}
+#ayuda{position:absolute;left:50%;top:1.2vmin;transform:translateX(-50%);font-size:12px;color:#8a8170;pointer-events:none;transition:opacity 1.5s}
 </style>
 </head>
 <body>
@@ -75,6 +75,8 @@ html,body{margin:0;height:100%;background:#e9e1d0;overflow:hidden;font-family:'F
     <input id="r_dof" type="range" min="0" max="1" step="0.05">
     <div class="fila"><span>Grano de papel</span><span id="v_pap" class="val"></span></div>
     <input id="r_pap" type="range" min="0" max="1" step="0.05">
+    <div class="fila"><span>Bruma y cielo</span><span id="v_bru" class="val"></span></div>
+    <input id="r_bru" type="range" min="0" max="1" step="0.05">
     <div class="sec">Capas</div>
     <div class="fila"><label><input type="checkbox" id="c_pueblo" checked> Pueblos</label><label><input type="checkbox" id="c_pico" checked> Picos</label></div>
     <div class="fila"><label><input type="checkbox" id="c_montana" checked> Montañas</label><label><input type="checkbox" id="c_rio" checked> Ríos</label></div>
@@ -115,18 +117,18 @@ $('tit').textContent = E.titulo || ''; $('sub').textContent = E.subtitulo || '';
 const cont = $('lienzo');
 const renderer = new THREE.WebGLRenderer({antialias: false, preserveDrawingBuffer: true});
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;   // sombras de borde suave
 cont.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = FONDO.clone().convertSRGBToLinear();
 const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 500);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = PI * 0.49;
-const cielo = new THREE.HemisphereLight(0x9fb4da, 0x7a6a50, E.horneado ? 1.7 : 1.5); scene.add(cielo);   // relleno azul pizarra desde arriba (con luz horneada, algo más)
+const cielo = new THREE.HemisphereLight(0x93abd8, 0x7a6a50, E.horneado ? 1.8 : 1.6); scene.add(cielo);   // relleno azul pizarra desde arriba (con luz horneada, algo más)
 const sol = new THREE.DirectionalLight(0xffffff, 2.6); scene.add(sol); scene.add(sol.target);
 const diag = Math.hypot(WK, HK);
 sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
 Object.assign(sol.shadow.camera, {left: -diag * 0.6, right: diag * 0.6, top: diag * 0.6, bottom: -diag * 0.6, near: 0.5, far: diag * 4 + 20});
-sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.02;
+sol.shadow.bias = -0.0002; sol.shadow.normalBias = 0.02; sol.shadow.radius = 7; sol.shadow.blurSamples = 16;
 
 // superficie
 const geo = new THREE.BufferGeometry(), pos = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2);
@@ -145,6 +147,24 @@ function borde(puntos) {
 }
 borde([...Array(W).keys()]); borde([...Array(W).keys()].map(j => (H - 1) * W + j)); borde([...Array(H).keys()].map(i => i * W)); borde([...Array(H).keys()].map(i => i * W + W - 1));
 const base = new THREE.Mesh(new THREE.PlaneGeometry(WK, HK), new THREE.MeshLambertMaterial({color: BASE, side: THREE.DoubleSide})); base.rotation.x = -PI / 2; scene.add(base);
+
+// cielo (degradado) y bruma: aparecen al bajar la cámara; de arriba el fondo es papel
+const PAPEL = new THREE.Color('#e9e1d0'), CIELO_A = new THREE.Color('#86a2cc'), HORIZ = new THREE.Color('#e4ddcf');
+const ccan = document.createElement('canvas'); ccan.width = 2; ccan.height = 256; const cctx = ccan.getContext('2d');
+const texCielo = new THREE.CanvasTexture(ccan); texCielo.colorSpace = THREE.SRGBColorSpace; scene.background = texCielo;
+scene.fog = new THREE.FogExp2(0xe4ddcf, 0.0);
+let kCielo = -1;
+function ponerCielo() {
+  const v = camera.position.clone().sub(controls.target); if (v.length() < 1e-6) return;
+  const el = Math.asin(Math.min(1, Math.max(-1, v.y / v.length()))) / RAD;
+  const k = Math.min(1, Math.max(0, (42 - el) / 27)) * (0.35 + 0.65 * P.bruma);
+  const d = camera.position.distanceTo(controls.target);
+  scene.fog.density = P.bruma * (0.2 + 0.8 * k) * 0.75 / d;
+  const hz = PAPEL.clone().lerp(HORIZ, k); scene.fog.color.copy(hz).convertSRGBToLinear();
+  if (Math.abs(k - kCielo) < 0.01) return; kCielo = k;
+  const g = cctx.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#' + PAPEL.clone().lerp(CIELO_A, k).getHexString()); g.addColorStop(0.75, '#' + hz.getHexString());
+  g.addColorStop(1, '#' + hz.getHexString()); cctx.fillStyle = g; cctx.fillRect(0, 0, 2, 256); texCielo.needsUpdate = true;
+}
 
 // textura: color base gouache (hecho en Python) + ríos pintados encima
 const img = new Image(), tcan = document.createElement('canvas'), tctx = tcan.getContext('2d'); let tex = null;
@@ -167,32 +187,69 @@ function pintarTextura() {
 }
 
 // ======================================================================= pasadas: escena -> Kuwahara -> desenfoque H -> desenfoque V -> color y papel
-const P = {kw: 4, azul: 0.6, dof: 0.6, papel: 0.35, cal: 0.75, saz: 0, sel: 18};
+const P = {kw: 4, azul: 0.6, dof: 0.6, papel: 0.35, cal: 0.75, saz: 0, sel: 18, bruma: 0.5};
+let moviendo = false, tFin = 0;
 const tipo = THREE.HalfFloatType;
 const rtEsc = new THREE.WebGLRenderTarget(4, 4, {type: tipo}); rtEsc.depthTexture = new THREE.DepthTexture(4, 4); rtEsc.depthTexture.type = THREE.UnsignedIntType;
 const rtA = new THREE.WebGLRenderTarget(4, 4, {type: tipo}), rtB = new THREE.WebGLRenderTarget(4, 4, {type: tipo});
 const cOrto = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), escQ = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); escQ.add(quad);
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const res = new THREE.Vector2(4, 4);
-const matKw = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}, uR: {value: 4}}, vertexShader: VS, fragmentShader: `
-varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes; uniform float uR;
+const rtT = new THREE.WebGLRenderTarget(4, 4, {type: tipo}), rtT2 = new THREE.WebGLRenderTarget(4, 4, {type: tipo});
+// 1) tensor de estructura (dirección de las formas) a partir de la luminancia
+const matST = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}}, vertexShader: VS, fragmentShader: `
+varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes;
+float L(vec2 o){ return dot(texture2D(tC, vUv + o / uRes).rgb, vec3(0.2126, 0.7152, 0.0722)); }
 void main(){
-  vec2 px = 1.0 / uRes; int R = int(uR + 0.5);
-  if (R < 1) { gl_FragColor = texture2D(tC, vUv); return; }
-  vec3 m[4]; vec3 s[4]; float nn[4];
-  for (int q = 0; q < 4; q++) { m[q] = vec3(0.0); s[q] = vec3(0.0); nn[q] = 0.0; }
-  for (int j = -8; j <= 8; j++) { if (abs(j) > R) continue;
-    for (int i = -8; i <= 8; i++) { if (abs(i) > R) continue;
-      if (float(i * i + j * j) > float(R * R) + 0.5) continue;                 // sectores dentro de un círculo: pinceladas más redondas
-      vec3 c = texture2D(tC, vUv + vec2(float(i), float(j)) * px).rgb;
-      if (i <= 0 && j <= 0) { m[0] += c; s[0] += c * c; nn[0] += 1.0; }
-      if (i >= 0 && j <= 0) { m[1] += c; s[1] += c * c; nn[1] += 1.0; }
-      if (i <= 0 && j >= 0) { m[2] += c; s[2] += c * c; nn[2] += 1.0; }
-      if (i >= 0 && j >= 0) { m[3] += c; s[3] += c * c; nn[3] += 1.0; } } }
-  float best = 1e9; vec3 col = vec3(0.0);
-  for (int q = 0; q < 4; q++) { vec3 mu = m[q] / nn[q]; vec3 v = abs(s[q] / nn[q] - mu * mu); float sg = v.r + v.g + v.b;
-    if (sg < best) { best = sg; col = mu; } }
-  gl_FragColor = vec4(col, 1.0);
+  float gx = (-L(vec2(-1,-1)) - 2.0*L(vec2(-1,0)) - L(vec2(-1,1)) + L(vec2(1,-1)) + 2.0*L(vec2(1,0)) + L(vec2(1,1))) / 4.0;
+  float gy = (-L(vec2(-1,-1)) - 2.0*L(vec2(0,-1)) - L(vec2(1,-1)) + L(vec2(-1,1)) + 2.0*L(vec2(0,1)) + L(vec2(1,1))) / 4.0;
+  gl_FragColor = vec4(gx * gx, gy * gy, gx * gy, 1.0);
+}`});
+// 2) suavizado gaussiano separable del tensor
+const matGau = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, uRes: {value: res}, uDir: {value: new THREE.Vector2(1, 0)}}, vertexShader: VS, fragmentShader: `
+varying vec2 vUv; uniform sampler2D tC; uniform vec2 uRes; uniform vec2 uDir;
+void main(){ vec4 a = vec4(0.0); float w = 0.0;
+  for (int k = -6; k <= 6; k++) { float g = exp(-float(k * k) / 8.0); a += texture2D(tC, vUv + uDir * float(k) / uRes) * g; w += g; }
+  gl_FragColor = a / w; }`});
+// 3) Kuwahara anisotrópico (Kyprianidis, pesos polinomiales): pinceladas alargadas a lo largo de las formas, más grandes cerca de la cámara
+const matKw = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, tT: {value: null}, tD: {value: null}, uRes: {value: res}, uR: {value: 4},
+  uFoco: {value: 10}, uNear: {value: 0.05}, uFar: {value: 500}}, vertexShader: VS, fragmentShader: `
+varying vec2 vUv; uniform sampler2D tC; uniform sampler2D tT; uniform sampler2D tD; uniform vec2 uRes; uniform float uR; uniform float uFoco; uniform float uNear; uniform float uFar;
+float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+void main(){
+  float dp = texture2D(tD, vUv).r;
+  float r = uR * clamp(uFoco / lin(dp), 0.45, 1.9);
+  if (r < 1.0 || dp >= 0.99999) { gl_FragColor = texture2D(tC, vUv); return; }
+  vec3 g = texture2D(tT, vUv).xyz; float E = g.x, G = g.y, F = g.z;
+  float raiz = sqrt((G - E) * (G - E) + 4.0 * F * F), l1 = 0.5 * (E + G + raiz), l2 = 0.5 * (E + G - raiz);
+  vec2 t = vec2(l1 - E, -F); t = length(t) > 1e-7 ? normalize(t) : vec2(0.0, 1.0);
+  float A = (l1 + l2 > 1e-9) ? (l1 - l2) / (l1 + l2) : 0.0;
+  float a = r * clamp((1.0 + A), 0.1, 2.0), b = r * clamp(1.0 / (1.0 + A), 0.1, 2.0);
+  float c = t.x, s = t.y; mat2 SR = mat2(0.5 / a, 0.0, 0.0, 0.5 / b) * mat2(c, -s, s, c);
+  int mx = int(sqrt(a * a * c * c + b * b * s * s)), my = int(sqrt(a * a * s * s + b * b * c * c));
+  vec4 m[8]; vec3 q[8];
+  for (int k = 0; k < 8; k++) { m[k] = vec4(0.0); q[k] = vec3(0.0); }
+  const float zeta = 0.17, eta = 1.7;
+  for (int j = -14; j <= 14; j++) { if (abs(j) > my) continue;
+    for (int i = -14; i <= 14; i++) { if (abs(i) > mx) continue;
+      vec2 v = SR * vec2(float(i), float(j));
+      if (dot(v, v) > 0.25) continue;
+      vec3 col = texture2D(tC, vUv + vec2(float(i), float(j)) / uRes).rgb;
+      float w[8]; float sum = 0.0, z, vxx, vyy;
+      vxx = zeta - eta * v.x * v.x; vyy = zeta - eta * v.y * v.y;
+      z = max(0.0, v.y + vxx); w[0] = z * z; z = max(0.0, -v.x + vyy); w[2] = z * z;
+      z = max(0.0, -v.y + vxx); w[4] = z * z; z = max(0.0, v.x + vyy); w[6] = z * z;
+      vec2 u = 0.70710678 * vec2(v.x - v.y, v.x + v.y);
+      vxx = zeta - eta * u.x * u.x; vyy = zeta - eta * u.y * u.y;
+      z = max(0.0, u.y + vxx); w[1] = z * z; z = max(0.0, -u.x + vyy); w[3] = z * z;
+      z = max(0.0, -u.y + vxx); w[5] = z * z; z = max(0.0, u.x + vyy); w[7] = z * z;
+      for (int k = 0; k < 8; k++) sum += w[k];
+      float gg = exp(-3.125 * dot(v, v)) / max(sum, 1e-6);
+      for (int k = 0; k < 8; k++) { float wk = w[k] * gg; m[k] += vec4(col * wk, wk); q[k] += col * col * wk; } } }
+  vec4 o = vec4(0.0);
+  for (int k = 0; k < 8; k++) { if (m[k].w <= 0.0) continue; vec3 mu = m[k].rgb / m[k].w; vec3 sg = abs(q[k] / m[k].w - mu * mu);
+    float s2 = sg.r + sg.g + sg.b; float w = 1.0 / (1.0 + pow(255.0 * s2, 4.0)); o += vec4(mu * w, w); }
+  gl_FragColor = vec4(o.w > 0.0 ? o.rgb / o.w : texture2D(tC, vUv).rgb, 1.0);
 }`});
 const matDof = new THREE.ShaderMaterial({uniforms: {tC: {value: null}, tD: {value: null}, uRes: {value: res}, uDir: {value: new THREE.Vector2(1, 0)},
   uFoco: {value: 10}, uFuerza: {value: 0.6}, uNear: {value: 0.05}, uFar: {value: 500}}, vertexShader: VS, fragmentShader: `
@@ -228,7 +285,14 @@ function pasada(mat, destino) { quad.material = mat; renderer.setRenderTarget(de
 function dibujar() {
   renderer.setRenderTarget(rtEsc); renderer.render(scene, camera);
   let fuente = rtEsc.texture;
-  if (P.kw > 0) { matKw.uniforms.tC.value = fuente; matKw.uniforms.uR.value = Math.min(8, P.kw * res.y / 1000); pasada(matKw, rtA); fuente = rtA.texture; }
+  if (P.kw > 0) {
+    matST.uniforms.tC.value = fuente; pasada(matST, rtT);
+    matGau.uniforms.tC.value = rtT.texture; matGau.uniforms.uDir.value.set(1, 0); pasada(matGau, rtT2);
+    matGau.uniforms.tC.value = rtT2.texture; matGau.uniforms.uDir.value.set(0, 1); pasada(matGau, rtT);
+    const U = matKw.uniforms; U.tC.value = fuente; U.tT.value = rtT.texture; U.tD.value = rtEsc.depthTexture;
+    U.uR.value = Math.min(7, P.kw * res.y / 1000 * (moviendo ? 0.5 : 1)); U.uFoco.value = camera.position.distanceTo(controls.target); U.uNear.value = camera.near; U.uFar.value = camera.far;
+    pasada(matKw, rtA); fuente = rtA.texture;
+  }
   if (P.dof > 0) {
     const U = matDof.uniforms; U.tD.value = rtEsc.depthTexture; U.uFoco.value = camera.position.distanceTo(controls.target); U.uFuerza.value = P.dof;
     U.uNear.value = camera.near; U.uFar.value = camera.far;
@@ -290,6 +354,7 @@ const RANGO = {pico: 0, pueblo: 1, montana: 2, rio: 3};
 let cambio = true, sucio = true;
 function posNombres() {
   const w = cont.clientWidth, h = cont.clientHeight, puestos = [];
+  for (const id of ['mando', 'abrir', 'cab']) { const el = $(id); if (el.offsetParent !== null && el.offsetWidth) { const r = el.getBoundingClientRect(); puestos.push({left: r.left - 6, right: r.right + 6, top: r.top - 6, bottom: r.bottom + 6}); } }
   for (const t of [...ets].sort((a, b) => RANGO[a.e.c] - RANGO[b.e.c])) {
     const e = t.e; if (!vis[e.c]) { t.d.style.display = 'none'; continue; }
     const zm = e.c === 'pico' ? e.z : hM(e.x, e.y); v3.set(X(e.x), yDe(zm), Zc(e.y)).project(camera);
@@ -310,8 +375,8 @@ function posNombres() {
 const ajustes = [['r_ex', v => { EX = v; aplicarRelieve(); }, v => v.toFixed(1).replace('.', ',') + '×', 'v_ex'],
   ['r_saz', v => { P.saz = v; ponerSol(); }, v => Math.round(v) + '°', 'v_saz'], ['r_sel', v => { P.sel = v; ponerSol(); }, v => Math.round(v) + '°', 'v_sel'],
   ['r_cal', v => { P.cal = v; ponerSol(); }, v => v.toFixed(2), 'v_cal'], ['r_kw', v => { P.kw = v; }, v => v ? String(v) : 'sin efecto', 'v_kw'],
-  ['r_az', v => { P.azul = v; }, v => v.toFixed(2), 'v_az'], ['r_dof', v => { P.dof = v; }, v => v ? v.toFixed(2) : 'nítido', 'v_dof'], ['r_pap', v => { P.papel = v; }, v => v.toFixed(2), 'v_pap']];
-const ini = {r_ex: EX, r_saz: E.sol_azimut ?? 310, r_sel: E.sol_elevacion ?? 18, r_cal: E.calidez ?? 0.75, r_kw: E.pincelada ?? 4, r_az: E.sombra_azul ?? 0.6, r_dof: E.desenfoque ?? 0.6, r_pap: E.papel ?? 0.35};
+  ['r_az', v => { P.azul = v; }, v => v.toFixed(2), 'v_az'], ['r_dof', v => { P.dof = v; }, v => v ? v.toFixed(2) : 'nítido', 'v_dof'], ['r_pap', v => { P.papel = v; }, v => v.toFixed(2), 'v_pap'], ['r_bru', v => { P.bruma = v; kCielo = -1; ponerCielo(); }, v => v ? v.toFixed(2) : 'sin bruma', 'v_bru']];
+const ini = {r_ex: EX, r_saz: E.sol_azimut ?? 310, r_sel: E.sol_elevacion ?? 18, r_cal: E.calidez ?? 0.75, r_kw: E.pincelada ?? 4, r_az: E.sombra_azul ?? 0.6, r_dof: E.desenfoque ?? 0.6, r_pap: E.papel ?? 0.35, r_bru: E.bruma ?? 0.5};
 for (const [id, f, fmt, vid] of ajustes) {
   const el = $(id); el.value = ini[id]; const go = () => { const v = parseFloat(el.value); $(vid).textContent = fmt(v); f(v); sucio = true; };
   el.addEventListener('input', go); go();
@@ -323,12 +388,14 @@ for (const c of ['pueblo', 'pico', 'montana', 'rio']) {
 let vuelo = false;
 $('e_vuelo').addEventListener('change', ev => { vuelo = ev.target.checked; controls.autoRotate = vuelo; controls.autoRotateSpeed = 0.6; });
 $('b_ini').addEventListener('click', vistaInicial);
-function panel(ver) { $('mando').classList.toggle('oculto', !ver); $('abrir').style.display = ver ? 'none' : 'block'; }
+function panel(ver) { $('mando').classList.toggle('oculto', !ver); $('abrir').style.display = ver ? 'none' : 'block'; cambio = true; }
 $('cerrar').addEventListener('click', ev => { ev.stopPropagation(); panel(false); });
 $('abrir').addEventListener('click', () => panel(true));
-$('mt').addEventListener('click', () => { $('mando').classList.toggle('cerrado'); $('mf').textContent = $('mando').classList.contains('cerrado') ? '▸' : '▾'; });
+$('mt').addEventListener('click', () => { $('mando').classList.toggle('cerrado'); $('mf').textContent = $('mando').classList.contains('cerrado') ? '▸' : '▾'; cambio = true; });
 window.addEventListener('keydown', ev => { if ((ev.key === 'h' || ev.key === 'H') && ev.target.tagName !== 'INPUT') panel($('mando').classList.contains('oculto')); });
-controls.addEventListener('change', () => { cambio = true; sucio = true; });
+controls.addEventListener('change', () => { cambio = true; sucio = true; ponerCielo(); });
+controls.addEventListener('start', () => { moviendo = true; });
+controls.addEventListener('end', () => { clearTimeout(tFin); tFin = setTimeout(() => { moviendo = false; sucio = true; }, 250); });
 
 // ======================================================================= JPG de la vista (2,5× la pantalla, con título, nombres y créditos)
 function guardar() {
@@ -365,7 +432,7 @@ $('b_jpg').addEventListener('click', guardar);
 function tamano() {
   const w = cont.clientWidth, h = cont.clientHeight, pr = renderer.getPixelRatio(); renderer.setSize(w, h, false);
   const W2 = Math.round(w * pr), H2 = Math.round(h * pr); res.set(W2, H2);
-  rtEsc.setSize(W2, H2); rtA.setSize(W2, H2); rtB.setSize(W2, H2); camera.aspect = w / h; camera.updateProjectionMatrix(); sucio = cambio = true;
+  rtEsc.setSize(W2, H2); rtA.setSize(W2, H2); rtB.setSize(W2, H2); rtT.setSize(W2, H2); rtT2.setSize(W2, H2); camera.aspect = w / h; camera.updateProjectionMatrix(); sucio = cambio = true;
 }
 window.addEventListener('resize', tamano);
 function bucle() {
@@ -375,7 +442,9 @@ function bucle() {
   if (cambio) { posNombres(); cambio = false; }
 }
 img.onload = pintarTextura; img.src = 'data:image/jpeg;base64,' + E.textura;
-aplicarRelieve(); tamano(); vistaInicial(); bucle();
+setTimeout(() => { $('ayuda').style.opacity = 0; }, 12000);
+if (window.innerWidth < 1100) { $('mando').classList.add('cerrado'); $('mf').textContent = '▸'; }
+aplicarRelieve(); tamano(); vistaInicial(); ponerCielo(); bucle();
 window.gouache3d = {guardar, vistaInicial, renderer, camera, controls, P, dibujar};
 })();
 </script>

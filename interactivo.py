@@ -49,7 +49,7 @@ def _con_ao(tex, z, cs, ex, blender, gpu, carpeta, fuerza=0.6):
 def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=16.0, alto_km=12.0, detalle=1024, exageracion=1.5, paleta=gq.PALETAS[0],
                  azimut=None, elevacion=None, sol_azimut=None, sol_elevacion=18, calidez=0.75, pincelada=4, sombra_azul=0.6, desenfoque=0.6, papel=0.35,
                  titulo=None, subtitulo=None, creditos=None, pueblos=0, picos=0, montanas=0, rios=False, datos="datos_gouache", progreso=None,
-                 hornear=True, blender=None, gpu=False, trabajo="trabajo_gouache", ao_fuerza=0.7):
+                 hornear=True, blender=None, gpu=False, trabajo="trabajo_gouache", ao_fuerza=0.7, cobertura=True, bruma=0.5):
     """Escribe el HTML interactivo y devuelve su ruta. ancho_km × alto_km: tamaño del bloque, centrado en la zona. detalle: puntos por lado de la malla.
     hornear=True: Blender (Cycles) calcula la oclusión ambiental del relieve y se pega a la textura (valles y quebradas en sombra suave azulada)."""
     import cv2
@@ -67,7 +67,8 @@ def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=1
     P(0.35, "Sombreador base (color por altura y pendiente)…")
     f = 2 if max(z.shape) * 2 <= 4096 else 1
     zt = cv2.resize(z, (z.shape[1] * f, z.shape[0] * f), interpolation=cv2.INTER_CUBIC) if f > 1 else z
-    tex = gq.textura(zt, cs / f, paleta, exageracion)
+    cl = gq.clases_cobertura(x0, y1, zt.shape[1], zt.shape[0], cs / f, datos) if cobertura else None
+    tex = gq.textura(zt, cs / f, paleta, exageracion, cl)
     if hornear:
         P(0.4, "Blender: horneando la luz de cielo (oclusión ambiental)…")
         try: tex = _con_ao(tex, z, cs, exageracion, blender, gpu, os.path.join(trabajo, "horneado"), ao_fuerza)
@@ -89,13 +90,13 @@ def generar_html(zona="Pico Duarte", salida=None, lat=None, lon=None, ancho_km=1
         p = [km(x, y) for x, y in ln[::max(1, len(ln) // 400)]]
         if len(p) > 1: rios_esc.append(dict(p=p, m=0))
     c = {**gq.CREDITOS_BASE, **(creditos or {})}
-    pie = " · ".join([s for s in ["DTM: " + c["dem"] if c["dem"].strip() else "", ("Capas: " + ", ".join(fuentes) + " (alturas de los picos leídas del DTM)") if fuentes else "",
+    pie = " · ".join([s for s in ["DTM: " + c["dem"] if c["dem"].strip() else "", "Cobertura: ESA WorldCover 2021" if cobertura else "", ("Capas: " + ", ".join(fuentes) + " (alturas de los picos leídas del DTM)") if fuentes else "",
                                   c["nota"].strip()] if s])
     az = zz[3] if azimut is None else azimut
     esc = dict(ancho=wv, alto=hv, ancho_km=round((x1 - x0) / 1000, 4), alto_km=round((y1 - y0) / 1000, 4), zmin=zmin, zmax=zmax, alturas=_b64(q.tobytes()),
                textura=tex_b64, exageracion=float(exageracion), etiquetas=et, rios=rios_esc, objetivo=list(km(ox, oy)),
                cam_azimut=az, cam_elevacion=zz[4] if elevacion is None else elevacion, sol_azimut=(az + 110) % 360 if sol_azimut is None else sol_azimut,
-               sol_elevacion=sol_elevacion, calidez=calidez, pincelada=pincelada, sombra_azul=sombra_azul, desenfoque=desenfoque, papel=papel,
+               sol_elevacion=sol_elevacion, calidez=calidez, pincelada=pincelada, sombra_azul=sombra_azul, desenfoque=desenfoque, papel=papel, bruma=bruma,
                horneado=bool(hornear), titulo=(titulo or (zona.split(" (")[0] if zona in gq.ZONAS else "Cordillera Central")), subtitulo=subtitulo if subtitulo is not None else zz[6],
                pie=pie, autor=c["elaboracion"].strip())
     P(0.8, "Armando el HTML…")

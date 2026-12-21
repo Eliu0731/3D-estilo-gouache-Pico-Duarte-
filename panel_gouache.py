@@ -104,6 +104,7 @@ def mostrar(carpeta="salidas_gouache"):
     # ---- relieve y estilo
     sl_ex = sl("Exageración vertical", 1.5, 1.0, 3.0, 0.1, ".1f")
     dd_pal = W.Dropdown(options=gq.PALETAS, value=gq.PALETAS[0], description="Paleta", layout=L(), style=e2)
+    cb_cob = W.Checkbox(value=True, description="Colores de la cobertura real (ESA WorldCover 10 m)", indent=False)
     dd_malla = W.Dropdown(options=[("Fija (rápida, estable)", "fija"), ("Adaptativa (más fina cerca de la cámara)", "adaptativa")], value="fija",
                           description="Resolución de malla", layout=L(), style=e2)
     sl_sel = sl("Sol: altura °", 18, 5, 60, 1); sl_saz = sl("Sol: azimut °", -1, -1, 359, 5); sl_cal = sl("Calidez de la luz", 0.75, 0.0, 1.0, 0.05, ".2f")
@@ -160,7 +161,7 @@ def mostrar(carpeta="salidas_gouache"):
                                subtitulo=t_sub.value or None, estilo_titulo=dd_tit.value, creditos={k: w.value for k, w in cw.items()},
                                pueblos=n_pu.value if cb_pu.value else 0, picos=n_pi.value if cb_pi.value else 0, montanas=3 if cb_mo.value else 0,
                                rios=cb_ri.value, tam_rotulos=tam, gpu=cb_gpu.value and bool(gpu), blender=estado["blender"],
-                               progreso=prog, encuadre=sl_en.value)
+                               progreso=prog, encuadre=sl_en.value, cobertura=cb_cob.value)
                 rutas = r if isinstance(r, list) else [r]
                 barra.bar_style = "success"; prog(1, f"Listo en {time.time() - t0:.0f} s")
                 display(IPImage(filename=rutas[0], width=960))
@@ -176,13 +177,14 @@ def mostrar(carpeta="salidas_gouache"):
 
     t1 = W.VBox([dd_zona, caja_pers, W.HTML("<b>Cámara</b>"), sl_az, sl_el, sl_di, sl_fo, sl_en, html_cam, W.HTML("<b>Salida</b>"), dd_cal, dd_fmt,
                  W.HBox([cb_gpu, cb_desc]), html_gpu, b, barra, etq, out])
-    t2 = W.VBox([W.HTML("<b>Relieve</b>"), sl_ex, dd_pal, dd_malla, W.HTML("<b>Sol</b>"), sl_sel, sl_saz, sl_cal, html_sol,
+    t2 = W.VBox([W.HTML("<b>Relieve</b>"), sl_ex, dd_pal, cb_cob, nota("Bosque, pinar, pastizales de altura, cultivos y suelo desnudo donde de verdad están; sin la casilla, el color sale solo de la altura y la pendiente."), dd_malla, W.HTML("<b>Sol</b>"), sl_sel, sl_saz, sl_cal, html_sol,
                  W.HTML("<b>Gouache y cámara</b>"), sl_kw, sl_az2, sl_dof, sl_pap, sl_bru, html_gou])
     t3 = W.VBox([html_cap, W.HBox([cb_pu, n_pu, t_pu]), W.HBox([cb_pi, n_pi, t_pi]), W.HBox([cb_mo, t_mo]), cb_ri])
     t4 = W.VBox([dd_tit, t_tit, t_sub, *[cw[k] for k, _, _ in CAMPOS], vista])
     # ---- 3D interactivo (HTML que se gira con el ratón, como zona3D): usa la zona, el estilo, las capas y los créditos de las otras pestañas
     sl_aw = sl("Ancho del bloque (km)", 16.0, 4.0, 40.0, 1.0, ".0f"); sl_ah = sl("Alto del bloque (km)", 12.0, 4.0, 40.0, 1.0, ".0f")
     dd_det = W.Dropdown(options=[("640 (ligero)", 640), ("1024 (normal)", 1024), ("1600 (detalle)", 1600)], value=1024, description="Detalle 3D", layout=L(), style=e2)
+    sl_bru3 = sl("Bruma y cielo (3D)", 0.5, 0.0, 1.0, 0.05, ".2f")
     cb_horno = W.Checkbox(value=True, description="Luz horneada con Blender (oclusión ambiental, +1 min)", indent=False)
     b3 = W.Button(description="Generar 3D interactivo", button_style="primary", icon="cube", layout=W.Layout(width="240px"))
     barra3 = W.FloatProgress(value=0, min=0, max=1, description="Progreso", layout=L(520), style=e2); etq3 = nota("En espera"); out3 = W.Output()
@@ -203,7 +205,7 @@ def mostrar(carpeta="salidas_gouache"):
                                              papel=sl_pap.value, titulo=t_tit.value or None, subtitulo=t_sub.value or None, creditos={k: w.value for k, w in cw.items()},
                                              pueblos=n_pu.value if cb_pu.value else 0, picos=n_pi.value if cb_pi.value else 0, montanas=3 if cb_mo.value else 0,
                                              rios=cb_ri.value, progreso=prog3, hornear=cb_horno.value, blender=estado["blender"],
-                                             gpu=cb_gpu.value and bool(gpu))
+                                             gpu=cb_gpu.value and bool(gpu), cobertura=cb_cob.value, bruma=sl_bru3.value)
                 barra3.bar_style = "success"; _ver(r, carpeta)
                 b_dl = W.Button(description="Descargar el visor (HTML)", icon="download", layout=W.Layout(width="260px"))
                 def bajar(_):
@@ -218,7 +220,7 @@ def mostrar(carpeta="salidas_gouache"):
     t5 = W.VBox([nota("Bloque 3D que se gira con el ratón, con los efectos gouache en tiempo real (pinceladas, desenfoque tipo maqueta, sombras azul pizarra). "
                       "Usa la zona de «Imagen (Blender)» y los ajustes de «Estilo», «Capas» y «Título y créditos». Con la luz horneada, Blender calcula una vez la luz de cielo "
                       "(valles y quebradas en sombra suave) y el visor la lleva pegada a la textura; el giro sigue siendo fluido."),
-                 sl_aw, sl_ah, dd_det, cb_horno, b3, barra3, etq3, out3])
+                 sl_aw, sl_ah, dd_det, sl_bru3, cb_horno, b3, barra3, etq3, out3])
     tab = W.Tab(children=[t1, t5, t2, t3, t4])
     for i, n in enumerate(["Imagen (Blender)", "3D interactivo", "Estilo", "Capas", "Título y créditos"]): tab.set_title(i, n)
     display(tab); return tab
