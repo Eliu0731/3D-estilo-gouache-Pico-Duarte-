@@ -242,8 +242,9 @@ def _textura_cobertura(z, cs, paleta, ex, clases):
     # árboles: latifoliado abajo, pinar arriba (en la Cordillera Central el pinar domina sobre ~1 900 m)
     w_pin = sm(z + 120 * n1, 1700, 2100)[..., None]
     arbol = C((92, 120, 64) if not seca else (124, 120, 72)) * (1 - w_pin) + C((106, 116, 70) if not seca else (132, 124, 76)) * w_pin
-    colores = {20: C((148, 142, 88)), 30: C((190, 172, 112) if not seca else (206, 184, 124)), 40: C((184, 176, 102)), 50: C((172, 156, 138)),
-               60: C((178, 152, 114)), 80: C((108, 140, 162)), 90: C((120, 142, 100)), 95: C((70, 104, 64)), 100: C((150, 150, 110))}
+    colores = {20: C((112, 128, 70)), 30: C((132, 148, 80) if not seca else (170, 160, 98)),          # arbustos y pastizal: vegetación, no suelo pelado
+                40: C((160, 164, 92)), 50: C((172, 156, 138)),
+               60: C((150, 140, 104)), 80: C((108, 140, 162)), 90: C((120, 142, 100)), 95: C((70, 104, 64)), 100: C((150, 150, 110))}
     sig = max(0.8, 12.0 / cs)                                                      # bordes de clase suaves (~6 m): sin escalones de píxel
     col = np.zeros(z.shape + (3,), np.float32); peso = np.zeros(z.shape, np.float32)
     for k in [10] + list(colores):
@@ -254,7 +255,7 @@ def _textura_cobertura(z, cs, paleta, ex, clases):
         col += (c * w[..., None]) if k == 10 else w[..., None] * c; peso += w
     sin = peso < 1e-3; col[sin] = arbol[sin] if arbol.ndim == 3 else arbol; peso[sin] = 1
     col /= peso[..., None]
-    w_r = 0.7 * sm(pend * ex ** 0.5 + 4 * n2, 46, 58); col = col * (1 - w_r[..., None]) + C((172, 144, 108)) * w_r[..., None]   # roca en lo más empinado
+    w_r = 0.35 * sm(pend * ex ** 0.5 + 4 * n2, 50, 62); col = col * (1 - w_r[..., None]) + C((124, 124, 90)) * w_r[..., None]   # algo de roca solo en lo muy empinado
     col *= (1 + 0.10 * conv + 0.07 * n2 + 0.07 * n1)[..., None]
     return (np.clip(col, 0, 1) * 255).astype(np.uint8)
 
@@ -352,8 +353,8 @@ def gradacion(img, sombra_azul=0.6, calidez=0.75, saturacion=1.1, contraste=1.1)
     w_s = np.clip(1 - lum / 0.5, 0, 1)[..., None] ** 1.1; w_l = np.clip((lum - 0.42) / 0.45, 0, 1)[..., None]
     pizarra = np.array([0.24, 0.42, 0.56], np.float32)
     rgb = rgb * (1 - 0.55 * sombra_azul * w_s) + (pizarra * (0.55 + 1.2 * lum[..., None]) + 0.35 * rgb) * (0.55 * sombra_azul * w_s)
-    tan = np.array([0.86, 0.74, 0.54], np.float32)                                  # luces hacia ocre/tostado (no lima)
-    rgb = rgb * (1 - 0.45 * calidez * w_l) + tan * (0.45 * calidez * w_l) * (0.7 + 0.4 * lum[..., None])
+    calido = np.array([1.05, 0.99, 0.90], np.float32)                                # luz cálida que aclara sin volver beige la vegetación
+    rgb = rgb * (1 + (calido - 1) * (0.9 * calidez * w_l))
     a[..., :3] = np.clip(rgb, 0, 1); return Image.fromarray((a * 255).astype(np.uint8), "RGBA")
 
 
